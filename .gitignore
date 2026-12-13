@@ -1,6 +1,11 @@
 *
 !/.gitignore
 !/BriquePulse.cs
+!/Connect.cs
+!/Analysis.cs
+!/Dashboard.cs
+!/Release.cs
+!/BriqueStudio.lua
 !/Compiler.ps1
 !/BriquePulse.exe
 !/README.md

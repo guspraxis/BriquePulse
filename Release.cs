@@ -1,0 +1,90 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Security.Cryptography;
+using System.Diagnostics;
+using Path=System.IO.Path;
+public partial class Pulse {
+
+ const string version="2.0.0";
+ const string github="https://github.com/guspraxis/BriquePulse/releases";
+ class Package{public string name{get;set;}public string digest{get;set;}public string browser_download_url{get;set;}}
+ class Release{public string tag_name{get;set;}public string body{get;set;}public Package[] assets{get;set;}}
+ static Release[] releases;
+ static bool Newer(string tag){
+ Version v;return tag!=null&&Regex.IsMatch(tag,@"^v\d+\.\d+\.\d+$")&&Version.TryParse(tag.Substring(1),out v)&&v>new Version(version);}
+ static bool ValidDigest(byte[] bytes,string digest){
+ using(var hash=SHA256.Create())return digest=="sha256:"+BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();}
+ static async Task ReadReleases(){
+ using(var req=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/guspraxis/BriquePulse/releases?per_page=10")){
+ req.Headers.UserAgent.ParseAdd("BriquePulse/"+version);
+ using(var response=await http.SendAsync(req)){
+ response.EnsureSuccessStatusCode();releases=Json().Deserialize<Release[]>(await response.Content.ReadAsStringAsync());}}}
+ async void CheckRelease(object sender,RoutedEventArgs e){
+ #if !TEST
+ if(releases!=null)return;
+ try{await ReadReleases();if(IsVisible&&releases.Any(r=>Newer(r.tag_name)))Title="Brique Pulse   •   Mise à jour disponible dans Versions";}catch{}
+ #else
+ await Task.Yield();
+ #endif
+ }
+ static async Task<string> Install(Release release){
+ var asset=release.assets.First(x=>x.name=="BriquePulse.exe");
+ if(!Newer(release.tag_name)||asset.browser_download_url!=github+"/download/"+release.tag_name+"/BriquePulse.exe")throw new InvalidDataException();
+ using(var client=new HttpClient(new HttpClientHandler{UseCookies=false,AllowAutoRedirect=false}){MaxResponseContentBufferSize=16000000}){
+ var uri=new Uri(asset.browser_download_url);
+ for(int i=0;i<5;i++){
+ using(var response=await client.GetAsync(uri)){
+ if((int)response.StatusCode>=300&&(int)response.StatusCode<400){
+ uri=new Uri(uri,response.Headers.Location);
+ if(uri.Scheme!="https"||!uri.Host.EndsWith(".githubusercontent.com",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException();continue;}
+ response.EnsureSuccessStatusCode();
+ var bytes=await response.Content.ReadAsByteArrayAsync();
+ if(!ValidDigest(bytes,asset.digest))throw new InvalidDataException();
+ var dir=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Local("updates")),release.tag_name)).FullName;
+ var path=Path.Combine(dir,"BriquePulse.exe");
+ if(!File.Exists(path)){using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(bytes,0,bytes.Length);}
+ if(!ValidDigest(File.ReadAllBytes(path),asset.digest))throw new InvalidDataException();
+ return path;}}}
+ throw new InvalidDataException();}
+ void SavePlugin(){
+ var plugins=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Roblox","Plugins");
+ var dialog=new Microsoft.Win32.SaveFileDialog{FileName="BriqueStudio.lua",Filter="Plugin Roblox Studio|*.lua",Title="Enregistrer dans le dossier Plugins de Roblox Studio"};
+ if(Directory.Exists(plugins))dialog.InitialDirectory=plugins;
+ if(dialog.ShowDialog()!=true)return;
+ try{
+ using(var stream=typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua"))
+ using(var target=File.Create(dialog.FileName))stream.CopyTo(target);
+ MessageBox.Show("Place le fichier dans le dossier Plugins de Studio si nécessaire, puis redémarre Studio. Clique sur Brique Pulse et vérifie les événements avant de confirmer l’ajout au jeu.");
+ }catch{MessageBox.Show("Impossible d’enregistrer le plugin.");}}
+ async void ReleasePage(){
+ var content=V(T("Brique Pulse   /   "+version,22,white,true),Gap(),Btn("Enregistrer le plugin Roblox Studio",SavePlugin,true),Gap(),Btn("Voir les publications GitHub   ↗",()=>Link(github)),Gap());
+ var status=T("Vérification…",14,muted);content.Children.Add(status);
+ content.Margin=new Thickness(22);
+ var win=new Window{Title="Versions et mises à jour",Width=570,Height=510,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=B(bg),Content=new ScrollViewer{Content=content}};
+ win.Show();
+ try{
+ await ReadReleases();var next=releases.FirstOrDefault(x=>Newer(x.tag_name));
+ status.Text=next==null?"Tu utilises la dernière version connue.":"Nouvelle version disponible "+next.tag_name;
+ if(next!=null){
+ var button=Btn("Installer et ouvrir la nouvelle version",delegate{},true);
+ button.Click+=async delegate{button.IsEnabled=false;try{
+ var path=await Install(next);status.Text="Nouvelle version installée dans "+path;Process.Start(path);
+ }catch{status.Text="Installation interrompue. Vérifie la connexion et l’empreinte sur GitHub.";button.IsEnabled=true;}};
+ content.Children.Add(Gap());content.Children.Add(button);}
+ foreach(var r in releases){content.Children.Add(Gap());content.Children.Add(Box(V(T(r.tag_name,16,blue,true),Gap(),T(r.body??"",14))));}}
+ catch{status.Text="Historique indisponible. Réessaie plus tard.";}}
+
+}

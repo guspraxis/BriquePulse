@@ -1,0 +1,302 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using System.Globalization;
+using System.Diagnostics;
+using System.Text;
+using System.Text.RegularExpressions;
+
+public class PointData { public DateTime time {get;set;} public double? value {get;set;} public string status {get;set;} }
+public class Dim {public string value {get;set;} public string displayValue {get;set;}}
+public class Series {public Dim[] breakdowns {get;set;} public PointData[] dataPoints {get;set;}}
+public class Result {public Series[] values {get;set;}}
+public class Op {public string path {get;set;} public bool done {get;set;} public Result response {get;set;} public object error {get;set;}}
+public class Game {public long id,nameId; public string name; public long? playing,visits,favoritedCount;}
+public class Games {public Game[] data;}
+public class Metric {
+ public string code,label,unit,dim,err;
+ public List<PointData> points=new List<PointData>();
+ public List<Series> groups=new List<Series>();
+ public Metric(string c,string l,string u="",string d=null){code=c;label=l;unit=u;dim=d;}
+}
+public class Pulse : Window {
+ const string bg="#13110F",panel="#1E1B18",edge="#3A332B",white="#F8F1E6",muted="#B5A999",blue="#60A6FF",green="#4BD5A0",orange="#FF9657",red="#FF778B";
+ static Brush B(string s){return (Brush)new BrushConverter().ConvertFromString(s);}
+ static TextBlock T(string s,double n=14,string c=white,bool bold=false){
+ return new TextBlock{Text=s,Foreground=B(c),FontSize=n,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap};}
+ static StackPanel V(params UIElement[] es){var p=new StackPanel();foreach(var e in es)p.Children.Add(e);return p;}
+ static StackPanel H(params UIElement[] es){var p=V(es);p.Orientation=Orientation.Horizontal;p.VerticalAlignment=VerticalAlignment.Center;return p;}
+ static Border Box(UIElement e,double pad=18,string color=panel,double radius=12){
+ return new Border{Child=e,Padding=new Thickness(pad),CornerRadius=new CornerRadius(radius),Background=B(color),BorderBrush=B(edge),BorderThickness=new Thickness(1)};}
+ static Border Gap(double h=14){return new Border{Height=h,Width=h};}
+ static Grid Row(UIElement a,UIElement b){var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});g.Children.Add(a);Grid.SetColumn(b,1);g.Children.Add(b);return g;}
+ static Grid Tiles(int cols,params FrameworkElement[] es){
+ var g=new Grid{Margin=new Thickness(-6)};
+ for(int i=0;i<cols;i++)g.ColumnDefinitions.Add(new ColumnDefinition());
+ for(int i=0;i<es.Length;i++){if(i%cols==0)g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});var e=es[i];e.Margin=new Thickness(6);Grid.SetRow(e,i/cols);Grid.SetColumn(e,i%cols);g.Children.Add(e);}return g;}
+ static Button Btn(string label,Action act,bool on=false){
+ var b=new Button{Content=T(label,13,on?bg:white,true),Background=B(on?white:"#28231F"),Padding=new Thickness(15,9,15,9),Cursor=System.Windows.Input.Cursors.Hand};
+ var f=new FrameworkElementFactory(typeof(Border));f.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));f.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));f.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));f.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+ b.Template=new ControlTemplate(typeof(Button)){VisualTree=f};b.MouseEnter+=delegate{b.Opacity=.79;};b.MouseLeave+=delegate{b.Opacity=1;};b.Click+=delegate{act();};return b;}
+ static void Link(string url){try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}catch{MessageBox.Show(url);}}
+ static readonly HttpClient http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate}){Timeout=TimeSpan.FromSeconds(18)};
+ static string Stamp(DateTime t){return t.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",CultureInfo.InvariantCulture);}
+ static async Task<A> Fetch<A>(string url,string key,CancellationToken ct,string body=null){
+ using(var req=new HttpRequestMessage(body==null?HttpMethod.Get:HttpMethod.Post,url)){
+ if(key!="")req.Headers.Add("x-api-key",key);
+ if(body!=null)req.Content=new StringContent(body,Encoding.UTF8,"application/json");
+ using(var res=await http.SendAsync(req,ct)){
+ int n=(int)res.StatusCode;
+ if(n<200||n>=300)throw new ApplicationException(n==401||n==403?"Accès refusé. Vérifie la clé, l’univers, les IP autorisées et universe.analytics:read.":n==429?"Limite Roblox atteinte. Réessaie plus tard.":"Roblox HTTP "+n+" · vérifie l’univers et les autorisations.");
+ return new JavaScriptSerializer().Deserialize<A>(await res.Content.ReadAsStringAsync());
+ }}}
+ static async Task<List<Series>> Query(string id,string key,Metric m,CancellationToken ct){
+ bool minute=m.code=="PeakConcurrentPlayers";
+ var end=DateTime.UtcNow;
+ end=minute?end.Date.AddMinutes(Math.Floor(end.TimeOfDay.TotalMinutes)):end.Date;
+ int days=m.code.Contains("Fps")||m.code.Contains("Crash")||m.code.Contains("FrameRate")?27:m.code.StartsWith("Forward")?65:30;
+ var args=new Dictionary<string,object>{{"metric",m.code},{"granularity",minute?"OneMinute":"OneDay"},{"startTime",Stamp(minute?end.AddHours(-1):end.AddDays(-days))},{"endTime",Stamp(end)}};
+ if(m.dim!=null)args["breakdown"]=new[]{m.dim};
+ const string root="https://apis.roblox.com/analytics-query-api/";
+ string prefix="v1/universes/"+id+"/";
+ var o=await Fetch<Op>(root+prefix+"metrics",key,ct,new JavaScriptSerializer().Serialize(args));
+ for(int i=0;!o.done&&o.response==null&&o.error==null;i++){
+ if(i>=8||!Regex.IsMatch(o.path??"","^"+prefix+"operations/metrics/[a-zA-Z0-9_=-]+$"))throw new ApplicationException("Calcul Roblox en attente.");
+ await Task.Delay(1500,ct);o=await Fetch<Op>(root+o.path,key,ct);}
+ if(o.error!=null||o.response==null)throw new ApplicationException("Calcul indisponible.");
+ var result=(o.response.values??new Series[0]).ToList();
+ foreach(var s in result){s.dataPoints=(s.dataPoints??new PointData[0]).Where(p=>p.value.HasValue&&p.status!="NotStatisticallySignificant").OrderBy(p=>p.time).ToArray();foreach(var p in s.dataPoints)p.time=p.time.ToUniversalTime();}
+ return result;}
+ static async Task<Game> Public(string id,CancellationToken ct){
+ var games=await Fetch<Games>("https://games.roblox.com/v1/games?universeIds="+id,"",ct);
+ var game=games.data.FirstOrDefault(x=>x.id.ToString()==id&&x.playing.HasValue);
+ if(game==null)throw new ApplicationException("Jeu inaccessible en public. Vérifie l’Universe ID ou utilise une clé.");
+ return game;}
+ static string Explain(Exception e){return e is ApplicationException?e.Message:"Connexion impossible. Vérifie le réseau et réessaie.";}
+ Metric[] metrics;
+ Metric live;
+ Game game;
+ string id="",key="",notice="",warning="";
+ bool demo,busy,updating;
+ int page,days=7,selected;
+ DateTime last,cloud;
+ CancellationTokenSource session=new CancellationTokenSource();
+ DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
+ ScrollViewer scroll=new ScrollViewer{HorizontalContentAlignment=HorizontalAlignment.Stretch,Background=B(bg),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+ static FrameworkElement Brand(){return H(T("◩",30,orange,true),Gap(9),T("Brique",21,white,true),T("  Pulse",21,orange,true));}
+ public Pulse(){
+ Title="Brique Pulse   •   Analytics Roblox";Width=1210;Height=840;MinWidth=920;MinHeight=660;WindowStartupLocation=WindowStartupLocation.CenterScreen;Background=B(bg);FontFamily=new FontFamily("Segoe UI");Content=scroll;
+ timer.Tick+=delegate{Refresh();};Closed+=delegate{timer.Stop();session.Cancel();key="";};Login();}
+ void Login(){
+ timer.Stop();session.Cancel();session=new CancellationTokenSource();key="";game=null;demo=busy=updating=false;page=selected=0;notice=warning="";last=cloud=DateTime.MinValue;
+ live=new Metric("Playing","Joueurs en ligne");
+ metrics=new[]{
+ new Metric("DailyActiveUsers","Joueurs actifs"),new Metric("AveragePlayTimeMinutesPerDAU","Temps par joueur"," min"),new Metric("Visits","Sessions"),
+ new Metric("ForwardD1Retention","Rétention J1"," %"),new Metric("ForwardD7Retention","Rétention J7"," %"),new Metric("ForwardD30Retention","Rétention J30"," %"),
+ new Metric("DailyRevenue","Revenus"," R$"),new Metric("PayingUsersCVR","Conversion payeurs"," %"),new Metric("AverageRevenuePerPayingUser","Revenu par payeur"," R$"),
+ new Metric("ClientFpsAvg","FPS clients"),new Metric("ServerFrameRateAvg","FPS serveurs"),new Metric("ClientCrashCount","Crashs clients"),
+ new Metric("DailyActiveUsers","Plateformes","","Platform"),new Metric("DailyActiveUsers","Pays","","Country"),new Metric("DailyActiveUsers","Origine des joueurs","","AcquisitionSource"),new Metric("DailyActiveUsers","Systèmes","","OperatingSystem"),new Metric("DailyCohortRetention","Cohortes"," %","CohortDay")};
+ var input=new TextBox{Text=id,MaxLength=20};var pass=new PasswordBox{MaxLength=8192};
+ foreach(Control c in new Control[]{input,pass}){c.Background=B(bg);c.Foreground=B(white);c.FontSize=16;c.Padding=new Thickness(12,9,12,9);c.BorderBrush=B(edge);}
+ input.CaretBrush=pass.CaretBrush=B(orange);
+ var msg=T("",13,red);var submit=Btn("Ouvrir le tableau de bord   →",delegate{},true);
+ var sample=Btn("Explorer la démo",()=>{demo=true;Sample();Draw();});
+ var cancel=Btn("Annuler",Login);cancel.Visibility=Visibility.Collapsed;
+ submit.IsDefault=true;
+ submit.Click+=async delegate{
+ var ct=session.Token;
+ if(!Regex.IsMatch(input.Text.Trim(),"^[1-9][0-9]{0,18}$")){msg.Text="Entre l’Universe ID numérique de l’expérience.";return;}
+ id=input.Text.Trim();key=pass.Password.Trim();pass.Clear();
+ if(key.Any(c=>c<33||c>126)){key="";msg.Text="Format de clé incorrect.";return;}
+ submit.IsEnabled=sample.IsEnabled=input.IsEnabled=pass.IsEnabled=false;cancel.Visibility=Visibility.Visible;msg.Foreground=B(muted);msg.Text="Connexion à Roblox…";
+ try{
+ if(key==""){var found=await Public(id,ct);ct.ThrowIfCancellationRequested();game=found;Record();}
+ else {await Load(metrics[0],ct);live=new Metric("PeakConcurrentPlayers","Pic par minute");}
+ if(ct.IsCancellationRequested)return;
+ Draw();timer.Start();Refresh();
+ }catch(Exception ex){if(ct.IsCancellationRequested)return;key="";msg.Text=Explain(ex);msg.Foreground=B(red);submit.IsEnabled=sample.IsEnabled=input.IsEnabled=pass.IsEnabled=true;cancel.Visibility=Visibility.Collapsed;}
+ };
+ var card=Box(V(T("Connecter une expérience",25,white,true),Gap(8),T("Utilise une clé Open Cloud pour les statistiques privées, ou laisse le champ vide pour le suivi public.",14,muted),Gap(24),T("Universe ID",14,white,true),Gap(7),input,Gap(6),T("Creator Dashboard  /  Expérience  /  Vue d’ensemble",12,muted),Gap(18),T("Clé API Roblox   ·   facultative",14,white,true),Gap(7),pass,Gap(8),T("Lecture seule  ·  universe.analytics:read\nLa clé reste en mémoire pendant la session. Aucun mot de passe ni cookie Roblox.",13,muted),Gap(18),Row(submit,sample),Gap(10),msg,cancel),29);
+ var main=V(Brand(),Gap(25),card,Gap(15),H(Btn("Mes expériences ↗",()=>Link("https://create.roblox.com/dashboard/creations")),Gap(8),Btn("Créer une clé ↗",()=>Link("https://create.roblox.com/dashboard/credentials"))));
+ main.Width=550;main.Margin=new Thickness(0,40,0,40);scroll.Content=main;scroll.ScrollToTop();}
+ async Task Load(Metric m,CancellationToken ct){
+ var rows=await Query(id,key,m,ct);ct.ThrowIfCancellationRequested();m.groups=rows;m.points=rows.SelectMany(s=>s.dataPoints).OrderBy(p=>p.time).ToList();m.err=null;}
+ void Record(){last=DateTime.UtcNow;live.points.Add(new PointData{time=last,value=game.playing});live.points.RemoveAll(p=>p.time<last.AddHours(-1));}
+ async void Refresh(){
+ if(demo||busy)return;busy=true;var ct=session.Token;
+ try{
+ if(key!=""){
+ await Load(live,ct);
+ try{var found=await Public(id,ct);ct.ThrowIfCancellationRequested();game=found;}catch{if(ct.IsCancellationRequested)return;game=null;}
+ }
+ else if(last==DateTime.MinValue||DateTime.UtcNow-last>TimeSpan.FromSeconds(20)){var g=await Public(id,ct);if(ct.IsCancellationRequested)return;game=g;Record();}
+ last=DateTime.UtcNow;warning="";
+ }catch(Exception e){if(ct.IsCancellationRequested)return;warning=Explain(e);}
+ if(ct.IsCancellationRequested)return;busy=false;Draw();
+ if(key!=""&&!updating&&DateTime.UtcNow-cloud>TimeSpan.FromMinutes(15)){
+ updating=true;cloud=DateTime.UtcNow;
+ if(ct.IsCancellationRequested)return;
+ foreach(var m in metrics){
+ notice="Chargement  ·  "+m.label;Draw();
+ try{await Load(m,ct);}catch(Exception e){if(ct.IsCancellationRequested)return;m.err=Explain(e);if(m.err.Contains("refusé")||m.err.Contains("Limite")){warning=m.err;break;}}
+ if(ct.IsCancellationRequested)return;}
+ updating=false;notice="";Draw();}}
+
+ void Sample(){
+ game=new Game{name="Sky Island Brawl",playing=347,visits=1248932,favoritedCount=48032};last=DateTime.UtcNow;
+ var rng=new Random(13);
+ for(int i=60;i>=0;i--)live.points.Add(new PointData{time=last.AddMinutes(-i),value=i==0?347:Math.Round(340-i*3+Math.Sin(i*.28)*29+rng.Next(22))});
+ double[] vals={10156,14,18467,.22,.082,.03,14410,.019,73.5,53,58,27};
+ string[][] labels={new[]{"Mobile","PC","Console","Tablette"},new[]{"France","États-Unis","Brésil","Canada"},new[]{"Accueil","Recherche","Amis","Autre"},new[]{"Android","Windows","iOS","Xbox"},new[]{"1","2","3","4","5","6","7"}};
+ for(int j=0;j<metrics.Length;j++){
+ var m=metrics[j];foreach(string label in j<12?new[]{""}:labels[j-12]){
+ var pts=new List<PointData>();
+ int k=j<12?0:Array.IndexOf(labels[j-12],label);
+ for(int i=m.code.StartsWith("Forward")?65:30;i>=1;i--){
+ if(i<=Lag(m))continue;
+ if(j==16&&i<=k+1)continue;
+ double v=j<12?vals[j]:j==16?.22/Math.Pow(k+1,.53):new[]{4532,2950,1630,1044}[k];
+ v*=1-.008*i+.08*Math.Sin(i*.7+j)+.11*rng.NextDouble();
+ pts.Add(new PointData{time=last.Date.AddDays(-i),value=m.unit==""?Math.Round(v):v});}
+ m.groups.Add(new Series{breakdowns=new[]{new Dim{value=label}},dataPoints=pts.ToArray()});m.points.AddRange(pts);}}}
+ static string Num(double v,string unit=""){return (unit==" %"?v*100:v).ToString(unit==" %"?"N1":"#,##0.##")+unit;}
+ static string Format(PointData p,Metric m){return p==null?"—":(p.status=="Projected"?"≈ ":"")+Num(p.value.Value,m.unit);}
+ static string Day(PointData p){return p.time.ToString("dd MMM");}
+ static int Lag(Metric m){return m.code=="ForwardD30Retention"?30:m.code=="ForwardD7Retention"?7:m.code=="ForwardD1Retention"?1:0;}
+ List<PointData> Range(Metric m){
+ if(m==live)return m.points;
+ var until=DateTime.UtcNow.Date.AddDays(-Lag(m));
+ return m.points.Where(p=>p.time>=until.AddDays(-days)&&p.time<until).ToList();}
+ FrameworkElement Plot(Metric m,bool small=false){
+ var pts=Range(m);var canvas=new Canvas{Height=small?45:196,Background=Brushes.Transparent,ClipToBounds=true};
+ if(pts.Count==0)return T(m.err??"Aucune mesure disponible sur cette période.",13,muted);
+ canvas.SizeChanged+=delegate{
+ canvas.Children.Clear();double w=canvas.ActualWidth,h=canvas.Height,x0=small?4:74,y0=small?5:12,dx=Math.Max(1,w-x0-(small?5:26)),dy=h-y0-(small?5:30);
+ double max=pts.Max(p=>p.value.Value);if(max<=0)max=1;
+ double min=small?pts.Min(p=>p.value.Value)*.95:0;
+ if(!small)for(int i=0;i<5;i++){
+ double y=y0+dy*i/4;
+ canvas.Children.Add(new Line{X1=x0,X2=w,Y1=y,Y2=y,Stroke=B(edge)});
+ var t=T((max*(1-i/4.0)*(m.unit==" %"?100:1)).ToString("#,##0.##")+(m.unit==" %"?" %":""),11,muted);Canvas.SetTop(t,y-8);canvas.Children.Add(t);}
+ var line=new Polyline{Stroke=B(blue),StrokeThickness=2,StrokeLineJoin=PenLineJoin.Round};
+ var fill=new Polygon{Fill=new LinearGradientBrush(Color.FromArgb(65,70,153,255),Color.FromArgb(0,70,153,255),90)};canvas.Children.Add(fill);canvas.Children.Add(line);
+ double span=(pts.Last().time-pts.First().time).TotalSeconds;
+ fill.Points.Add(new Point(x0,y0+dy));
+ for(int i=0;i<pts.Count;i++){
+ var p=pts[i];double x=x0+dx*(span==0?0:(p.time-pts[0].time).TotalSeconds/span),y=y0+dy*(max-p.value.Value)/(max-min);
+ line.Points.Add(new Point(x,y));fill.Points.Add(new Point(x,y));
+ if(!small||i==pts.Count-1){
+ double r=i==pts.Count-1?4:2.5;
+ var dot=new Ellipse{Width=r*2,Height=r*2,Fill=B(blue)};Canvas.SetLeft(dot,x-r);Canvas.SetTop(dot,y-r);canvas.Children.Add(dot);
+ if(!small){
+ var hit=new Border{Width=Math.Max(7,dx/pts.Count),Height=h-22,Background=Brushes.Transparent,ToolTip=p.time.ToString("dd/MM HH:mm")+" UTC  ·  "+Format(p,m)};Canvas.SetLeft(hit,x-hit.Width/2);ToolTipService.SetInitialShowDelay(hit,0);canvas.Children.Add(hit);
+ if(i%Math.Max(1,(int)Math.Ceiling(pts.Count/7.0))==0){var t=T(p.time.ToString(m==live?"HH:mm":"dd/MM"),11,muted);Canvas.SetLeft(t,x-15);Canvas.SetTop(t,h-18);canvas.Children.Add(t);}}}}
+ fill.Points.Add(new Point(line.Points.Last().X,y0+dy));};
+ return canvas;}
+ FrameworkElement Card(Metric m,int idx){
+ var list=Range(m);var p=list.LastOrDefault();var delta=T("",12,muted);
+ if(list.Count>=2){var old=list[list.Count-2];if(old.value>0&&p.time-old.time==TimeSpan.FromDays(1)){double d=(p.value.Value/old.value.Value-1)*100;delta=T(d.ToString("+0.#;-0.#;0")+" %",13,d<0?red:green,true);delta.ToolTip="Évolution par rapport à la veille";}}
+ var box=Box(V(Row(T(m.label,14,muted),T("↗",16,muted)),Gap(6),Row(T(Format(p,m),26,white,true),delta),Gap(9),Plot(m,true),Gap(7),T(p==null?"—":Day(p)+"  ·  UTC",11,muted)),17,idx==selected?"#20242A":panel);
+ box.Cursor=System.Windows.Input.Cursors.Hand;box.MouseLeftButtonUp+=delegate{selected=idx;Draw();scroll.ScrollToTop();};return box;}
+ FrameworkElement Chart(Metric m){
+ var p=Range(m).LastOrDefault();
+ return Box(V(Row(T(m.label,17,white,true),T(p==null?"":Format(p,m)+"   ·   "+p.time.ToString(m==live?"HH:mm:ss":"dd MMM")+" UTC",15,blue,true)),Gap(16),Plot(m),Gap(9),T(m==live?(key==""?"Relevés de cette session  ·  60 dernières minutes":"Open Cloud  ·  maximum par minute sur la dernière heure"):Lag(m)>0?"Date de première visite  ·  cohortes ayant atteint J"+Lag(m)+" en UTC":"Derniers jours UTC terminés  ·  survole la courbe pour lire les valeurs",12,muted)),21);}
+ static string Label(Series s){var d=s.breakdowns.FirstOrDefault();return d==null?"":d.displayValue??d.value;}
+ FrameworkElement Ranking(Metric m){
+ var rows=m.groups.SelectMany(s=>s.dataPoints.Select(p=>new{p,s})).Where(x=>x.p.time>=DateTime.UtcNow.Date.AddDays(-days)).ToList();
+ var v=V(T(m.label,16,white,true),Gap());
+ if(rows.Count==0)v.Children.Add(T(m.err??"Aucune donnée",13,muted));
+ else{var date=rows.Max(x=>x.p.time);var top=rows.Where(x=>x.p.time==date).OrderByDescending(x=>x.p.value).Take(8).ToList();
+ v.Children.Add(T("Joueurs actifs  ·  "+date.ToString("dd MMM")+" UTC",12,muted));
+ foreach(var r in top){v.Children.Add(Gap());v.Children.Add(Row(T(Label(r.s)),T(Format(r.p,m),14,white,true)));v.Children.Add(Gap(5));v.Children.Add(new ProgressBar{Maximum=Math.Max(1,top.First().p.value.Value),Value=r.p.value.Value,Height=5,Foreground=B(blue),Background=B(bg),BorderThickness=new Thickness(0)});}}
+ return Box(v);}
+ FrameworkElement Cohorts(){
+ var m=metrics[16];var v=V(T("Rétention par date de première visite",17,white,true),Gap(),T(m.err??"Part des joueurs revenus chaque jour  ·  — indique une mesure absente",12,muted),Gap());
+ var rows=m.groups.Where(s=>s.breakdowns.Length>0).ToList();
+ for(int i=0;i<=Math.Min(10,days);i++){
+ var els=new List<FrameworkElement>();var date=DateTime.UtcNow.Date.AddDays(-i);
+ els.Add(T(i==0?"Cohorte":date.ToString("dd MMM"),13,muted));
+ for(int j=1;j<=7;j++){
+ var s=rows.FirstOrDefault(x=>x.breakdowns[0].value==j.ToString());
+ var p=s==null?null:s.dataPoints.FirstOrDefault(x=>x.time.Date==date);
+ var cell=Box(T(i==0?"J"+j:Format(p,m),13,white,true),8,bg,6);
+ if(i>0&&p!=null)cell.Background=new SolidColorBrush(Color.FromRgb(32,(byte)(52+Math.Min(79,p.value.Value*260)),(byte)(90+Math.Min(154,p.value.Value*520))));
+ els.Add(cell);}
+ v.Children.Add(Tiles(8,els.ToArray()));v.Children.Add(Gap(6));}
+ return Box(v);}
+ void Draw(){
+ var main=V(Row(Brand(),H(Btn("Exporter CSV",Export),Gap(8),Btn("Changer de jeu",Login))),Gap(21));
+ main.MaxWidth=1350;main.Margin=new Thickness(32,22,32,32);
+ var title=T(game==null?"Univers "+id:game.name,26,white,true);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
+ main.Children.Add(Row(title,T(demo?"●   DÉMO   /   DONNÉES FICTIVES":key==""?"●   SUIVI PUBLIC":"●   OPEN CLOUD",13,demo?orange:green,true)));
+ main.Children.Add(Gap(6));main.Children.Add(T(demo?"Aperçu hors connexion":(last==DateTime.MinValue?"Synchronisation…":"Dernière vérification à "+last.ToLocalTime().ToString("HH:mm:ss"))+"   ·   actualisation 30 s   "+notice,13,muted));
+ if(warning!="")main.Children.Add(T(warning,13,red));
+ main.Children.Add(Gap(19));
+ if(key!=""||demo){
+ var tabs=H();var names=new[]{"Direct","Engagement","Rétention","Revenus","Audience","Performances"};
+ for(int i=0;i<names.Length;i++){int k=i;tabs.Children.Add(Btn(names[i],()=>{page=k;selected=k==5?9:Math.Max(0,(k-1)*3);Draw();scroll.ScrollToTop();},page==i));tabs.Children.Add(Gap(5));}
+ var range=H();if(page>0)foreach(int d in new[]{7,30}){int n=d;range.Children.Add(Btn(d+" j",()=>{days=n;Draw();},days==n));range.Children.Add(Gap(4));}
+ main.Children.Add(Row(tabs,range));main.Children.Add(Gap(16));}
+ if(page==0){
+ var now=live.points.LastOrDefault();
+ var items=new List<FrameworkElement>();
+ Action<string,string,string> stat=(l,val,c)=>items.Add(Box(V(T(l,13,muted),Gap(5),T(val,26,c,true))));
+ stat(live.label,Format(now,live),blue);stat("Pic observé sur 1 h",now==null?"—":Num(live.points.Max(p=>p.value.Value)),white);
+ if(game!=null){if(key!="")stat("Joueurs en ligne",game.playing.HasValue?Num(game.playing.Value):"—",green);stat("Visites cumulées",game.visits.HasValue?Num(game.visits.Value):"—",white);stat("Favoris",game.favoritedCount.HasValue?Num(game.favoritedCount.Value):"—",white);}
+ main.Children.Add(Tiles(items.Count,items.ToArray()));main.Children.Add(Gap());main.Children.Add(Chart(live));main.Children.Add(Gap());
+ if(key==""&&!demo)main.Children.Add(Box(Row(T("Ajoute une clé de lecture pour accéder à la rétention, aux revenus et à l’audience.",14,muted),Btn("Connecter une clé",Login,true))));
+ else {main.Children.Add(T("Derniers résultats quotidiens   ·   publication différée par Roblox",14,muted));main.Children.Add(Gap());var cards=new List<FrameworkElement>();foreach(int i in new[]{0,3,6}){int k=i;var box=Card(metrics[i],-1);box.PreviewMouseLeftButtonUp+=delegate(object sender,System.Windows.Input.MouseButtonEventArgs e){e.Handled=true;selected=k;page=k/3+1;Draw();scroll.ScrollToTop();};cards.Add(box);}main.Children.Add(Tiles(3,cards.ToArray()));}
+ }else if(page==4)main.Children.Add(Tiles(2,metrics.Skip(12).Take(4).Select(Ranking).ToArray()));
+ else{
+ main.Children.Add(Chart(metrics[selected]));main.Children.Add(Gap());int start=page==5?9:(page-1)*3;
+ main.Children.Add(Tiles(3,Enumerable.Range(start,3).Select(i=>Card(metrics[i],i)).ToArray()));main.Children.Add(Gap());
+ if(page==2)main.Children.Add(Cohorts());
+ if(page==5&&days==30)main.Children.Add(T("Performances limitées aux 27 derniers jours complets.",13,muted));}
+ scroll.Content=main;}
+ void Export(){
+ var d=new Microsoft.Win32.SaveFileDialog{FileName="Brique-"+(demo?"demo":id)+".csv",Filter="CSV|*.csv"};
+ if(d.ShowDialog()!=true)return;
+ try{using(var f=new StreamWriter(d.FileName,false,new UTF8Encoding(true))){
+ f.WriteLine("univers;mesure;dimension;groupe;UTC;valeur_brute;statut");
+ foreach(var m in new[]{live}.Concat(metrics)){
+ var rows=m.dim==null?new[]{new Series{dataPoints=m.points.ToArray()}}:m.groups.ToArray();
+ foreach(var s in rows)foreach(var p in s.dataPoints)f.WriteLine((demo?"DEMO":id)+";"+m.code+";"+m.dim+";\""+(m.dim==null?"":"'"+Label(s).Replace("\"","\"\""))+"\";"+Stamp(p.time)+";"+p.value+";"+p.status);}}}
+ catch{MessageBox.Show("Impossible d’enregistrer le CSV.");}}
+
+ [STAThread] public static int Main(string[] args){
+ ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+ Thread.CurrentThread.CurrentCulture=new CultureInfo("fr-FR");
+ var app=new Application();
+ var win=new Pulse();
+ #if TEST
+ try{
+ var op=new JavaScriptSerializer().Deserialize<Op>("{\"done\":true,\"response\":{\"values\":[{\"breakdowns\":[],\"dataPoints\":[{\"time\":\"2026-01-01T00:00:00Z\",\"value\":10000}]}]}}");
+ if(op.response.values[0].dataPoints[0].time.ToUniversalTime().Day!=1)throw new Exception("date");
+ for(int i=-1;i<6;i++){
+ if(i==0){win.demo=true;win.Sample();}
+ if(i>=0){win.page=i;win.selected=i==5?9:Math.Max(0,(i-1)*3);win.Draw();}
+ var root=win.scroll;root.Measure(new Size(1080,810));root.Arrange(new Rect(0,0,1080,810));root.UpdateLayout();
+ app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+ var bitmap=new RenderTargetBitmap(1080,810,96,96,PixelFormats.Pbgra32);
+ Console.WriteLine(((FrameworkElement)root.Content).ActualWidth);bitmap.Render(root);
+ var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bitmap));using(var f=File.Create("work/page"+i+".png"))enc.Save(f);}
+ Console.WriteLine("7 views OK");
+ if(args.Length>0){var g=Task.Run(()=>Public("994732206",CancellationToken.None)).GetAwaiter().GetResult();Console.WriteLine(g.name+" "+g.playing+" "+g.favoritedCount);}
+ }catch(Exception e){Console.WriteLine(e);return 1;}
+ #else
+ app.Run(win);
+ #endif
+ return 0;}
+}

@@ -1,0 +1,7 @@
+*
+!/.gitignore
+!/BriquePulse.cs
+!/Compiler.ps1
+!/BriquePulse.exe
+!/README.md
+!/AGENTS.md

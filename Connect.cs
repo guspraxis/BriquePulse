@@ -39,7 +39,8 @@ public partial class Pulse {
  #endif
  }
  class Tokens {public string access_token{get;set;}public string refresh_token{get;set;}public int expires_in{get;set;}}
- class Account {public string client{get;set;}public string refresh{get;set;}public List<string> ids{get;set;} }
+ class Identity{public string sub{get;set;}public string preferred_username{get;set;}public string nickname{get;set;}}
+ class Account {public string subject{get;set;}public string username{get;set;}public string client{get;set;}public string refresh{get;set;}public List<string> ids{get;set;} }
  static Account account=Recall<Account>("session")??new Account{ids=new List<string>()};
  static string access;
  static DateTime expiry;
@@ -68,22 +69,50 @@ public partial class Pulse {
  access=t.access_token;expiry=DateTime.UtcNow.AddSeconds(Math.Max(10,t.expires_in-90));
  if(!String.IsNullOrEmpty(t.refresh_token))a.refresh=t.refresh_token;
  account=a;Keep("session",a);}
+ const string ProfileScope="openid profile universe.analytics:read";
+ static string ConsentUrl(string client,string state,string verifier){
+ if(!Regex.IsMatch(client??"","^[0-9]{1,40}$"))throw new ApplicationException("Configuration de connexion indisponible.");
+ return oauth+"authorize?response_type=code&client_id="+client+"&redirect_uri="+Uri.EscapeDataString(callback)+"&scope="+Uri.EscapeDataString(ProfileScope)+"&state="+Uri.EscapeDataString(state)+"&code_challenge_method=S256&code_challenge="+Challenge(verifier);}
+ static async Task<Identity> Who(string bearer,CancellationToken ct){
+ using(var req=new HttpRequestMessage(HttpMethod.Get,oauth+"userinfo")){
+ req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",bearer);
+ using(var response=await http.SendAsync(req,ct)){
+ if(!response.IsSuccessStatusCode)throw new ApplicationException("Profil Roblox indisponible. Reconnecte ton compte.");
+ var profile=Json().Deserialize<Identity>(await response.Content.ReadAsStringAsync());
+ if(profile==null||!ValidId(profile.sub))throw new ApplicationException("Identité Roblox non confirmée.");
+ return profile;}}}
+ static void Identify(Account a,Identity profile){
+ if(!String.IsNullOrEmpty(a.subject)&&a.subject!=profile.sub)throw new ApplicationException("Le compte Roblox a changé. Reconnecte-toi.");
+ a.subject=profile.sub;a.username=profile.preferred_username??profile.nickname??"Roblox";}
+ async Task RestoreLogin(){
+ if(account.refresh==null||account.subject==null||account.client!=ClientId())return;
+ var a=account;var ct=flow.Token;
+ try{
+ var profile=await Who(await Bearer("oauth/"+a.client,ct),ct);
+ if(ct.IsCancellationRequested||account!=a)return;Identify(a,profile);
+ Keep("session",a);Authorized();
+ }catch{if(ct.IsCancellationRequested||a!=account)return;
+ Step("Retrouve ta session","Roblox n’a pas pu confirmer la connexion enregistrée.",V(Btn("Continuer avec Roblox   ↗",()=>LoginBrowser(null),true),Gap(),Btn("Oublier cette session",()=>{Forget();Login();})));}}
  async Task Authorize(string client,CancellationToken ct){
  if(!Regex.IsMatch(client,"^[0-9]{1,40}$"))throw new ApplicationException("Indique uniquement le Client ID numérique de l’application.");
  string state=RandomCode(),verifier=RandomCode(),code;
  using(var server=new HttpListener()){
  server.Prefixes.Add(callback);server.Start();
- Link(oauth+"authorize?response_type=code&client_id="+client+"&redirect_uri="+Uri.EscapeDataString(callback)+"&scope=universe.analytics%3Aread&state="+state+"&code_challenge_method=S256&code_challenge="+Challenge(verifier));
+ Link(ConsentUrl(client,state,verifier));
  using(ct.Register(server.Stop)){
  var ctx=await server.GetContextAsync();
  var q=ctx.Request.QueryString;code=q["code"];
  bool ok=ctx.Request.IsLocal&&ctx.Request.Url.AbsolutePath=="/brique/"&&q["state"]==state&&!String.IsNullOrEmpty(code);
  var bytes=Encoding.UTF8.GetBytes(ok?"Tu peux fermer cet onglet. Brique Pulse vérifie ton accès.":"Autorisation annulée. Reviens dans Brique Pulse.");
  ctx.Response.ContentType="text/plain; charset=utf-8";ctx.Response.Close(bytes,false);
- if(!ok)throw new ApplicationException("Connexion annulée ou réponse invalide.");}}
+ if(!ok)throw new ApplicationException("Connexion annulée. Aucun accès supplémentaire accordé.");}}
  var token=await PostForm<Tokens>("token",new Dictionary<string,string>{{"client_id",client},{"grant_type","authorization_code"},{"redirect_uri",callback},{"code",code},{"code_verifier",verifier}},ct);
  ct.ThrowIfCancellationRequested();
- SetTokens(token,new Account{client=client,ids=new List<string>()});
+ var profile=await Who(token.access_token,ct);ct.ThrowIfCancellationRequested();
+ var next=new Account{client=client,ids=new List<string>()};Identify(next,profile);
+ if(account.subject!=next.subject)foreach(var window in Application.Current.Windows.OfType<Pulse>().ToArray())
+ if(window!=this&&window.key.StartsWith("oauth/"))window.Login();
+ SetTokens(token,next);
  }
  class Grants{public ResourceInfo[] resource_infos{get;set;}}
  class ResourceInfo{public GrantResources resources{get;set;}}

@@ -105,7 +105,8 @@ public partial class Pulse : Window {
  Title="Brique Pulse   •   Analytics Roblox";Width=1210;Height=840;MinWidth=920;MinHeight=660;WindowStartupLocation=WindowStartupLocation.CenterScreen;Background=B(bg);FontFamily=new FontFamily("Segoe UI");var layout=new DockPanel();DockPanel.SetDock(side,Dock.Right);layout.Children.Add(side);layout.Children.Add(scroll);Content=layout;
  SizeChanged+=delegate{side.Width=Math.Min(440,ActualWidth*.42);};
  PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.F11||(full&&e.Key==System.Windows.Input.Key.Escape)){Fullscreen();e.Handled=true;}};
- timer.Tick+=delegate{if(demo){ShareIfActive();RunDay();}else Refresh();};Closed+=delegate{if(flow!=null)flow.Cancel();if(tray!=null)tray.Dispose();StopSharing();timer.Stop();session.Cancel();key="";};Login();Loaded+=CheckRelease;}
+ timer.Tick+=delegate{if(demo){ShareIfActive();RunDay();}else Refresh();};Closed+=delegate{if(flow!=null)flow.Cancel();if(tray!=null)tray.Dispose();StopSharing();timer.Stop();session.Cancel();key="";};Login();Loaded+=CheckRelease;
+ Loaded+=async delegate{await RestoreLogin();};}
  void Login(){
  ResetAnalysis();ClearDetails();ResetDesk();editing=false;shownPanel=null;shownPage=-1;
  timer.Stop();session.Cancel();session=new CancellationTokenSource();key="";game=null;demo=busy=updating=false;page=selected=0;notice=warning="";last=cloud=DateTime.MinValue;
@@ -236,7 +237,7 @@ public partial class Pulse : Window {
  Draw();}
  void Draw(){
  Enter();
- var main=V(Row(T(channel==null?"BRIQUE   /   3.1":"●   MCP ACTIF",11,channel==null?muted:green,true),H(Btn("✦  Assistant",OpenAssistant,true),Gap(6),Btn("CSV",Export),Gap(6),Btn("Changer de jeu",Login))),Gap(16));
+ var main=V(Row(T(channel==null?"BRIQUE   /   3.2":"●   MCP ACTIF",11,channel==null?muted:green,true),H(Btn("✦  Assistant",OpenAssistant,true),Gap(6),Btn("CSV",Export),Gap(6),Btn("Changer de jeu",Login))),Gap(16));
  main.MaxWidth=1350;main.Margin=new Thickness(18,18,18,30);
  var title=T(game==null?"Univers "+id:game.name,26,white,true);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
  main.Children.Add(Row(title,T(demo?"●   DÉMO   /   DONNÉES FICTIVES":key==""?"●   SUIVI PUBLIC":"●   OPEN CLOUD",13,demo?orange:green,true)));
@@ -490,7 +491,7 @@ public partial class Pulse : Window {
  root.Measure(new Size(1080,810));root.Arrange(new Rect(0,0,1080,810));root.UpdateLayout();
  if(((FrameworkElement)root.Content).ActualWidth<500)throw new Exception("Layout "+i);bitmap.Render(root);
  var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bitmap));using(var f=File.Create("work/page"+i+".png"))enc.Save(f);}
- if(!Newer("v3.1.1")||Newer("v3.1.0")||!ValidDigest(new byte[0],"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")||ValidDigest(new byte[1],"sha256:wrong"))throw new Exception("update");
+ if(!Newer("v3.2.1")||Newer("v3.2.0")||!ValidDigest(new byte[0],"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")||ValidDigest(new byte[1],"sha256:wrong"))throw new Exception("update");
  if(Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")!="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")throw new Exception("PKCE");
  if(win.Trial().Count()!=2||!win.BeforeAfter().Any()||!win.Alerts().Any()||typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua")==null)throw new Exception("analysis");
  win.key="test-private-sentinel";
@@ -508,7 +509,15 @@ public partial class Pulse : Window {
  win.desk.boards.RemoveAt(win.desk.board);win.desk.board=0;win.StoreDesk();
  if(win.Snapshot().Contains(win.key)||!win.Snapshot().Contains("562 joueurs"))throw new Exception("snapshot");
  win.Login();
- win.ClickLabel("Connecter mon compte");
+ win.ClickLabel("Continuer avec Roblox");
+ if(ClientId()==""&&!Elements(win.scroll).OfType<TextBlock>().Any(x=>x.Text.Contains("rien à créer")))throw new Exception("client missing");
+ var url=new Uri(ConsentUrl("123456","unit-state",new string('a',64)));
+ if(url.Host!="apis.roblox.com"||url.AbsolutePath!="/oauth/v1/authorize"||!Uri.UnescapeDataString(url.Query).Contains("scope=openid profile universe.analytics:read&")||url.Query.Contains("secret"))throw new Exception("OAuth URL");
+ var acct=new Account();Identify(acct,new Identity{sub="1234",preferred_username="Test"});
+ if(acct.username!="Test")throw new Exception("profile");
+ bool rejected=false;try{Identify(acct,new Identity{sub="5678"});}catch(ApplicationException){rejected=true;}
+ if(!rejected)throw new Exception("account mismatch");
+ win.Login();win.SetupLogin(null,0);
  var guideRoot=win.scroll;
  guideRoot.Measure(new Size(450,610));guideRoot.Arrange(new Rect(0,0,450,610));guideRoot.UpdateLayout();
  var guideShot=new RenderTargetBitmap(450,610,96,96,PixelFormats.Pbgra32);

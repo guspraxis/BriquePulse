@@ -18,7 +18,7 @@ using System.Diagnostics;
 using Path=System.IO.Path;
 public partial class Pulse {
 
- const string version="2.0.0";
+ const string version="3.0.0";
  const string github="https://github.com/guspraxis/BriquePulse/releases";
  class Package{public string name{get;set;}public string digest{get;set;}public string browser_download_url{get;set;}}
  class Release{public string tag_name{get;set;}public string body{get;set;}public Package[] assets{get;set;}}
@@ -40,9 +40,22 @@ public partial class Pulse {
  await Task.Yield();
  #endif
  }
+ static bool VerifyRelease(byte[] exe,byte[] signature){
+ using(var rsa=new RSACryptoServiceProvider())
+ using(var file=typeof(Pulse).Assembly.GetManifestResourceStream("ReleaseKey.xml"))
+ using(var reader=new StreamReader(file)){
+ rsa.PersistKeyInCsp=false;rsa.FromXmlString(reader.ReadToEnd());return rsa.VerifyData(exe,"SHA256",signature);}}
  static async Task<string> Install(Release release){
- var asset=release.assets.First(x=>x.name=="BriquePulse.exe");
- if(!Newer(release.tag_name)||asset.browser_download_url!=github+"/download/"+release.tag_name+"/BriquePulse.exe")throw new InvalidDataException();
+ var bytes=await Download(release,"BriquePulse.exe");
+ var signature=await Download(release,"BriquePulse.sig");
+ if(!VerifyRelease(bytes,signature))throw new InvalidDataException();
+ var dir=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Local("updates")),release.tag_name)).FullName;
+ var path=Path.Combine(dir,"BriquePulse.exe");
+ if(!File.Exists(path)){using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(bytes,0,bytes.Length);}
+ if(!VerifyRelease(File.ReadAllBytes(path),signature))throw new InvalidDataException();return path;}
+ static async Task<byte[]> Download(Release release,string name){
+ var asset=release.assets.First(x=>x.name==name);
+ if(!Newer(release.tag_name)||asset.browser_download_url!=github+"/download/"+release.tag_name+"/"+name)throw new InvalidDataException();
  using(var client=new HttpClient(new HttpClientHandler{UseCookies=false,AllowAutoRedirect=false}){MaxResponseContentBufferSize=16000000}){
  var uri=new Uri(asset.browser_download_url);
  for(int i=0;i<5;i++){
@@ -53,11 +66,7 @@ public partial class Pulse {
  response.EnsureSuccessStatusCode();
  var bytes=await response.Content.ReadAsByteArrayAsync();
  if(!ValidDigest(bytes,asset.digest))throw new InvalidDataException();
- var dir=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Local("updates")),release.tag_name)).FullName;
- var path=Path.Combine(dir,"BriquePulse.exe");
- if(!File.Exists(path)){using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(bytes,0,bytes.Length);}
- if(!ValidDigest(File.ReadAllBytes(path),asset.digest))throw new InvalidDataException();
- return path;}}}
+ return bytes;}}}
  throw new InvalidDataException();}
  void SavePlugin(){
  var plugins=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Roblox","Plugins");

@@ -1,4 +1,27 @@
-# Brique Pulse 2.0
+# Brique Pulse 3.0
+
+[Installateur Windows](https://github.com/guspraxis/BriquePulse/releases/latest/download/BriqueSetup.exe) · [Version portable](https://github.com/guspraxis/BriquePulse/releases/latest/download/BriquePulse.exe)
+
+Windows 10 ou 11 avec .NET Framework 4.8 et SQLite système. L’installateur vérifie le programme intégré et le place dans LocalAppData/BriquePulse/v3.0.0. Il crée un raccourci Démarrer et, sur demande, un raccourci Bureau. Pour désinstaller, ferme l’application, retire les raccourcis et le dossier de version. Les données restent dans LocalAppData/BriquePulse. Conserve ce dossier si tu veux retrouver les rapports.
+
+## Utiliser ton assistant avec MCP
+
+1. Ouvre un jeu ou la démonstration et choisis **Serveur MCP**.
+2. Autorise le partage de ce jeu. Copie le JSON dans la configuration de ton client MCP local. Si ton client affiche des champs séparés, utilise le chemin de l’exécutable comme commande et les deux éléments du tableau args comme arguments.
+3. Recharge le client. Demande-lui d’utiliser les outils Pulse ou choisis les demandes **bilan_quotidien** et **impact_version** si ton client gère les prompts MCP.
+4. Clique sur **Arrêter le partage** ou quitte ce jeu pour révoquer l’accès. La configuration change à chaque autorisation.
+
+Le serveur utilise JSON-RPC sur les flux standard du processus. Aucun port réseau, aucune dépendance à Codex pour ce mode. Les clients uniquement HTTP ne sont pas pris en charge. Les sept outils lisent le dernier instantané agrégé. Les clients configurés peuvent transmettre ces données à leur fournisseur sans nouvelle demande. Garde le JSON privé. Il contient ton chemin Windows et le code de session. Les notes, le chat, les clés, les identifiants de joueurs et les réponses IA ne sont pas exposés par ces outils.
+
+## Suivi et personnalisation
+
+- **Live Monitor** interroge le jeu toutes les 30 secondes et jusqu’à 100 serveurs publics de la place principale environ une fois par minute. Les variations sont nettes. Les événements du plugin affichent la dernière heure publiée pour chaque signal sur 24 heures. Les départs hors grille peuvent manquer.
+- **Mon dashboard** permet de nommer plusieurs vues, de choisir les widgets, de déplacer leurs en-têtes en mode édition, de modifier la largeur et de comparer deux courbes normalisées. Les écrans étroits passent en une colonne. F11 active le plein écran. Double-clique sur l’icône dans la zone de notification pour restaurer la fenêtre.
+- **Objectifs** compare les dernières mesures aux seuils choisis. Un nouvel objectif sur la même mesure remplace le précédent.
+- **Versions du jeu** archive les indicateurs journaliers accessibles et propose des dates de première observation. Corrige les dates avec les dates de publication connues. Les comparaisons utilisent sept jours complets de chaque côté.
+- **Agent de suivi** détecte les écarts par rapport à la médiane locale et conserve les actions. Une autorisation explicite permet d’envoyer automatiquement un résumé chiffré à Codex jusqu’à une fois par jour UTC par jeu, pendant la session ouverte. Le mode consomme le quota du compte. L’analyse statistique locale fonctionne sans IA. Pour un autre fournisseur, lance le bilan depuis un client MCP compatible.
+
+Les données sont enregistrées par univers et mode dans une base SQLite locale dont les contenus sont chiffrés avec la protection des données de Windows. L’historique conserve jusqu’à 365 jours de mesures et 90 rapports. Les profils et objectifs restent enregistrés. La fermeture de l’application arrête les relevés. Les rapports ne constituent pas une preuve de causalité.
 
 Tableau de bord Windows pour les expériences Roblox.
 
@@ -50,7 +73,7 @@ Dans Creator Hub, configure un test Roblox sur la clé texte **PulseVariant**, a
 
 ## Mises à jour
 
-Au démarrage, le client consulte les publications publiques GitHub. **Mises à jour** propose la dernière version, contrôle son empreinte SHA-256 selon GitHub et l’ouvre dans un dossier de version sous LocalAppData/BriquePulse. L’ancienne copie reste disponible. Utilise le nouveau fichier pour les prochains lancements. Le binaire n’est pas signé.
+Au démarrage, le client consulte les publications publiques GitHub. À partir de la v3, **Mises à jour** vérifie les empreintes SHA-256 de GitHub et la signature RSA du programme avec la clé publique intégrée. Chaque version reste dans un dossier distinct sous LocalAppData/BriquePulse. La signature détachée de Brique Pulse ne fournit pas de certificat Authenticode Windows. Les raccourcis de l’installateur pointent vers sa version.
 
 ## Tunnels
 
@@ -58,4 +81,4 @@ Les dix premiers tunnels trouvés sur les sept derniers jours UTC terminés sont
 
 ## Compilation
 
-Sur Windows avec .NET Framework 4.8, lance `./Compiler.ps1` dans PowerShell depuis le dossier du projet.
+Sur Windows avec .NET Framework 4.8, lance `./Compiler.ps1` dans PowerShell depuis le dossier du projet. Pour fabriquer ton propre installateur, remplace ReleaseKey.xml par ta clé publique RSA avant compilation, signe le programme avec la clé privée correspondante (RSA PKCS#1 v1.5, SHA-256, signature binaire BriquePulse.sig), puis lance Setup.ps1. La clé privée officielle reste hors du dépôt.

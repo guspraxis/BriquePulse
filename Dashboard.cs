@@ -19,6 +19,8 @@ using Path=System.IO.Path;
 public partial class Pulse {
 
  readonly Border side=new Border{Width=420,Visibility=Visibility.Collapsed,Background=B(panel),BorderBrush=B(edge),BorderThickness=new Thickness(1,0,0,0)};
+ int shownPage=-1;
+ ScrollViewer shownPanel;
  bool folded;
  readonly List<string> memory=new List<string>();
  int[] order=Recall<int[]>("layout")??new[]{0,3,6};
@@ -31,16 +33,22 @@ public partial class Pulse {
  nav.Children.Add(Gap(22));
  if(!demo&&avatar==null){avatar=new Image{Height=48,Width=48};var loading=LoadIcon(avatar,id);}
  if(avatar!=null){if(avatar.Parent is Panel)((Panel)avatar.Parent).Children.Remove(avatar);nav.Children.Add(avatar);nav.Children.Add(Gap());}
- var labels=new[]{"Direct","Engagement","Rétention","Revenus","Audience","Performances","Tunnels","Carte du jeu","Versions du jeu","Tests A/B","Diagnostic"};
- var glyph=new[]{"◉","↗","↻","$","◎","ϟ","▽","▦","◷","AB","✦"};
- for(int i=0;i<((demo||key!="")?labels.Length:1);i++){
+ var labels=new[]{"Direct","Engagement","Rétention","Revenus","Audience","Performances","Tunnels","Carte du jeu","Versions du jeu","Tests A/B","Diagnostic","Live Monitor","Mon dashboard","Objectifs","Agent de suivi","Serveur MCP"};
+ var glyph=new[]{"◉","↗","↻","$","◎","ϟ","▽","▦","◷","AB","✦","◍","▥","◉","✧","↔"};
+ foreach(int i in new[]{0,12,11,14,13,15,1,2,3,4,5,6,7,8,9,10}){
+ if(i>0&&i<11&&!PrivateGame())continue;
  int k=i;var item=Btn(slim?glyph[i]:glyph[i]+"   "+labels[i],()=>{page=k;selected=k==5?9:Math.Max(0,(k-1)*3);Draw();scroll.ScrollToTop();},i==page);
  item.ToolTip=labels[i];if(slim)item.Padding=new Thickness(5,9,5,9);
  nav.Children.Add(item);nav.Children.Add(Gap(4));}
  nav.Children.Add(Gap());
  var more=Btn(slim?"+":"+   Autre jeu",()=>new Pulse().Show());more.ToolTip="Suivre un autre jeu dans une nouvelle fenêtre";nav.Children.Add(more);
+ nav.Children.Add(Gap(5));nav.Children.Add(Btn(slim?"□":"Plein écran   F11",Fullscreen));
+ nav.Children.Add(Gap(5));nav.Children.Add(Btn(slim?"–":"Zone de notification",HideTray));
  nav.Children.Add(Gap(6));var update=Btn(slim?"↓":"Mises à jour",ReleasePage);update.ToolTip="Versions et mises à jour";nav.Children.Add(update);nav.Children.Add(Gap(6));var studio=Btn(slim?"S":"Plugin Studio",SavePlugin);studio.ToolTip="Enregistrer le plugin Studio";nav.Children.Add(studio);
- var root=new DockPanel();var rail=Box(nav,9,"#14171E",0);DockPanel.SetDock(rail,Dock.Left);root.Children.Add(rail);root.Children.Add(main);scroll.Content=root;
+ var root=new DockPanel();var rail=Box(nav,9,"#14171E",0);DockPanel.SetDock(rail,Dock.Left);var menu=new ScrollViewer{Content=rail,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Width=nav.Width+39};
+ var oldPage=shownPage;double previous=shownPanel==null?0:shownPanel.VerticalOffset;shownPage=page;
+ var display=new ScrollViewer{Content=main,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+ DockPanel.SetDock(menu,Dock.Left);root.Children.Add(menu);root.Children.Add(display);root.Height=scroll.ViewportHeight>0?scroll.ViewportHeight:Math.Max(600,Height-40);root.SetBinding(FrameworkElement.HeightProperty,new System.Windows.Data.Binding("ActualHeight"){Source=scroll});scroll.Content=root;shownPanel=display;if(oldPage==page)display.ScrollToVerticalOffset(previous);
  }
  void Reorder(Border b,int index){
  b.ToolTip="Déplace cette carte pour changer sa position";

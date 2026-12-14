@@ -88,9 +88,9 @@ public partial class Pulse {
  var ct=Step("Retrouve ton jeu","Connecte ton compte pour voir les statistiques privées, ou cherche un jeu public avec ton pseudo.",body,false);
  bool signed=account.refresh!=null&&account.subject!=null&&account.client==ClientId();
  var saved=Recent().Where(g=>ValidId(g.uid)).Take(4).ToList();
- var primary=Btn(signed?"Mes jeux autorisés   →":"Continuer avec Roblox   ↗",()=>{if(signed)Authorized();else LoginBrowser(null);},true);
+ var primary=Btn(signed?"@"+account.username+"   •   Mes comptes Roblox":"Mes comptes Roblox   →",Accounts,true);
  body.Children.Add(primary);body.Children.Add(Gap(7));
- body.Children.Add(T(signed?"Session de @"+account.username+" sur ce PC.":"Roblox te demandera de confirmer ton profil et la lecture des statistiques des jeux que tu choisis.",13,muted));
+ body.Children.Add(T(signed?"Session de @"+account.username+" sur ce PC.":"Retrouve tes profils, tes jeux et tes autorisations au même endroit.",13,muted));
  var recent=saved;
  if(recent.Count>0){
  body.Children.Add(Gap(20));body.Children.Add(T("Sur ce PC",13,blue,true));
@@ -103,8 +103,8 @@ public partial class Pulse {
  var find=Btn("Rechercher",()=>Search(name.Text));find.IsDefault=true;
  body.Children.Add(Row(name,find));body.Children.Add(Gap(5));body.Children.Add(T("Jeux publics et groupes   ·   un lien de jeu fonctionne aussi.",12,muted));
  body.Children.Add(Gap(18));body.Children.Add(Row(Btn("Explorer la démo",()=>{if(ct.IsCancellationRequested)return;flow.Cancel();demo=true;Sample();DemoFunnels();Draw();timer.Start();}),Btn("Autres options",()=>Options(null))));
- if(signed){body.Children.Add(Gap());body.Children.Add(Btn("Oublier la connexion sur ce PC",()=>{Forget();Login();}));}}
- void Private(Shortcut pick){if(account.refresh!=null)StartGame(pick,"oauth/"+account.client);else LoginBrowser(pick);}
+ if(signed){body.Children.Add(Gap());body.Children.Add(Btn("Mes jeux autorisés",Authorized));}}
+ void Private(Shortcut pick){if(IsLinked(account)&&linkedNow)StartGame(pick,"oauth/"+account.client);else PreviewAccess(pick);}
  void Options(Shortcut pick){
  Guide(false);
  var body=V();
@@ -153,8 +153,9 @@ public partial class Pulse {
  var more=Btn("Afficher plus",delegate{});more.Click+=delegate{list.Children.Remove(more);display(owner,group,games.nextPageCursor);};list.Children.Add(more);}
  }catch(Exception e){if(!ct.IsCancellationRequested&&request==generation)info.Text=Friendly(e);}};
  display(user,false,null);
- groupButtons.Children.Add(Btn("Accéder à mes jeux privés",()=>{if(account.refresh!=null)Authorized();else LoginBrowser(null);}));
- groupButtons.Children.Add(Gap(12));
+ groupButtons.Children.Add(Btn("Accéder à mes jeux privés",()=>{if(IsLinked(account))Authorized();else PreviewAccess(null);}));
+ var follow=Btn("Suivre @"+name,()=>{Follow(name,true);Accounts();});
+ groupButtons.Children.Add(Gap(5));groupButtons.Children.Add(follow);groupButtons.Children.Add(Gap(12));
  try{
  var memberships=await Memberships(user,ct);if(ct.IsCancellationRequested)return;
  var groups=memberships.data.Where(x=>x.group!=null&&x.group.id>0).Select(x=>x.group).ToList();
@@ -188,53 +189,100 @@ public partial class Pulse {
  }catch(Exception e){
  if(ct.IsCancellationRequested)return;
  caption.Foreground=B(orange);caption.Text=auth==""?"Ce jeu ne fournit pas de statistiques publiques ou Roblox ne répond pas.":Friendly(e);
- actions.Children.Add(Btn("Autoriser ce jeu sur Roblox   ↗",()=>LoginBrowser(pick),true));
+ actions.Children.Add(Btn("Autoriser ce jeu sur Roblox   ↗",()=>{Login();PreviewAccess(pick);},true));
  actions.Children.Add(Gap());actions.Children.Add(Btn("Autres options",()=>Options(pick)));}}
 
- static FrameworkElement CopyRow(string value){
- var b=Btn("Copier",delegate{});var input=Field(value,true);
- b.Click+=delegate{try{Clipboard.SetText(value);((TextBlock)b.Content).Text="Copié ✓";}catch{input.Focus();input.SelectAll();}};
- return Row(input,b);}
- string setupId="";
- string setupName="Brique Pulse "+Guid.NewGuid().ToString("N").Substring(0,8);
- void SetupLogin(Shortcut pick,int index){
- Guide(true);
+
+ static List<Account> savedAccounts=Recall<List<Account>>("profiles")??new List<Account>();
+ static List<string> following=Recall<List<string>>("following")??new List<string>();
+ static bool IsLinked(Account a){return a!=null&&!String.IsNullOrEmpty(a.refresh)&&ValidId(a.subject)&&a.client==ClientId();}
+ static string AccountBucket(string credential,Account a){
+ if(!credential.StartsWith("oauth/")||!ValidId(a.subject))return "";
+ using(var sha=SHA256.Create())return Encode(sha.ComputeHash(Encoding.ASCII.GetBytes("pulse-account-"+a.subject)))+"-";}
+ static bool linkedNow;
+ static void CacheAccount(Account next){
+ if(IsLinked(account)&&account.subject!=next.subject){
+ savedAccounts.RemoveAll(a=>a.subject==account.subject);
+ savedAccounts.Add(account);}
+ savedAccounts.RemoveAll(a=>a.subject==next.subject);
+ Keep("profiles",savedAccounts);Keep("session",next);}
+ static void ClosePrivateViews(Pulse active){
+ foreach(var w in Application.Current.Windows.OfType<Pulse>().ToArray())
+ if(w!=active&&(w.key.StartsWith("oauth/")||w.key==""))w.Login();}
+ async void SwitchProfile(Account chosen){
+ if(!IsLinked(chosen)){PreviewAccess(null);return;}
+ var msg=T("Vérification de la session sur Roblox…",14,muted);
+ var ct=Step("Changer de compte","@"+chosen.username,V(msg));
+ await gate.WaitAsync();
+ try{
+ ct.ThrowIfCancellationRequested();
+ var token=await PostForm<Tokens>("token",new Dictionary<string,string>{{"client_id",chosen.client},{"grant_type","refresh_token"},{"refresh_token",chosen.refresh}},ct);
+ if(!savedAccounts.Contains(chosen))return;
+ if(!String.IsNullOrEmpty(token.refresh_token))chosen.refresh=token.refresh_token;
+ Keep("profiles",savedAccounts);
+ var profile=await Who(token.access_token,ct);ct.ThrowIfCancellationRequested();if(!savedAccounts.Contains(chosen))return;
+ Identify(chosen,profile);SetTokens(token,chosen);linkedNow=true;ClosePrivateViews(this);Accounts();
+ }catch{if(!ct.IsCancellationRequested)Step("Session expirée","Autorise à nouveau ce compte sur Roblox.",V(Btn("Reconnecter",()=>PreviewAccess(null),true),Gap(),Btn("Mes comptes",Accounts)));}
+ finally{gate.Release();}}
+ void RemoveAccount(Account a){
+ try{
+ savedAccounts.RemoveAll(x=>x.subject==a.subject);Keep("profiles",savedAccounts);
+ if(a==account){linkedNow=false;Forget();ClosePrivateViews(this);}
+ Accounts();}catch{MessageBox.Show("Impossible d’enregistrer le changement sur ce PC.");}}
+ void Accounts(){
+ Guide(false);
  var body=V();
- var title=new[]{"Créer l’accès sur Roblox","Récupérer le numéro de l’application","Autoriser la lecture","Revenir dans Brique Pulse"};
- Step(title[index],"Configuration unique   •   "+(index+1)+" / 4"+(pick==null?"":"   •   "+pick.title),body);
- var dots=new List<FrameworkElement>();
- for(int i=0;i<4;i++)dots.Add(new Border{Height=4,Background=B(i<=index?blue:edge),CornerRadius=new CornerRadius(2)});
- body.Children.Add(Tiles(4,dots.ToArray()));body.Children.Add(Gap(20));
- var error=T("",13,orange);
- Action<string> hint=text=>{body.Children.Add(T(text,15,white));body.Children.Add(Gap());};
- if(index==0){
- hint("Dans la fenêtre Roblox, connecte-toi puis clique sur « Create App ». Copie ce nom dans le champ « Application Name ».");
- body.Children.Add(CopyRow(setupName));body.Children.Add(Gap());
- hint("Lis les conditions. Si tu es d’accord, accepte-les sur Roblox puis clique sur « Create ».");
- body.Children.Add(Btn("Rouvrir la page des applications   ↗",()=>Link(AppPage)));body.Children.Add(Gap());}
- var client=Field(setupId==""?ClientId():setupId);
- if(index==1){
- hint("Roblox affiche deux valeurs. Copie uniquement le numéro « Client ID » et colle-le ici.");
- client.MaxLength=64;
- body.Children.Add(client);body.Children.Add(Gap());
- body.Children.Add(T("Ne colle jamais le « Client Secret ». Conserve-le dans un endroit sûr.",14,orange,true));body.Children.Add(Gap());}
- if(index==2){
- hint("Clique sur « Continue to Edit ». Choisis la catégorie « Analytics & Insights Tools ».");
- hint("Sélectionne openid et profile pour le compte, puis cette permission de lecture des statistiques.");
- body.Children.Add(CopyRow(AnalyticsScope));body.Children.Add(Gap());}
- if(index==3){
- hint("Dans « Redirect URLs », ajoute cette adresse de retour pour ce PC, puis enregistre avec « Save ».");
- body.Children.Add(CopyRow(callback));body.Children.Add(Gap());
- hint("Clique ensuite ci-dessous. Sur Roblox, sélectionne ton jeu et confirme avec « Autoriser ».");}
- var next=Btn(new[]{"C’est créé   →","Continuer   →","C’est fait   →","Autoriser   ↗"}[index],()=>{
- if(index==1){if(!Regex.IsMatch(client.Text.Trim(),"^[0-9]{1,40}$")){error.Text="Le Client ID contient uniquement des chiffres.";return;}setupId=client.Text.Trim();}
- if(index==3)LoginBrowser(pick,setupId);else SetupLogin(pick,index+1);},true);
- body.Children.Add(error);body.Children.Add(Gap(6));
- body.Children.Add(next);body.Children.Add(Gap(6));body.Children.Add(Btn(index==0?"J’ai déjà une application":"Précédent",()=>SetupLogin(pick,index==0?1:index-1)));
- if(index==0){body.Children.Add(Gap());body.Children.Add(Btn("J’ai déjà une clé de lecture",()=>{if(pick==null)Options(null);else ExistingKey(pick);}));}
- }
- async void LoginBrowser(Shortcut pick,string explicitId=null){
- string client=explicitId??ClientId();
+ var ct=Step("Comptes Roblox","Gère les connexions de ce PC et vérifie les accès accordés à Brique Pulse.",body);
+ bool signed=IsLinked(account);
+ var state=signed?(linkedNow?"●  Connecté":"●  À vérifier"):"○  Non connecté";
+ var card=V(Row(T(signed?"@"+account.username:"Roblox",19,white,true),T(state,13,linkedNow&&signed?green:muted,true)),Gap());
+ if(signed){
+ card.Children.Add(T("Profil   •   "+(linkedNow?"confirmé":"session enregistrée")+"\nStatistiques   •   lecture seule sur les jeux autorisés\nModifier ou publier un jeu   •   aucun accès",14,muted));
+ card.Children.Add(Gap());
+ card.Children.Add(Row(Btn("Voir mes jeux",Authorized,true),Btn("Actualiser les accès",()=>PreviewAccess(null))));
+ card.Children.Add(Gap(8));card.Children.Add(Btn("Déconnecter ce compte du PC",()=>RemoveAccount(account)));
+ }else{
+ card.Children.Add(T("Retrouve tes expériences et leurs statistiques privées avec ton compte Roblox.",14,muted));
+ card.Children.Add(Gap());card.Children.Add(Btn("Lier mon compte Roblox",()=>PreviewAccess(null),true));}
+ body.Children.Add(Box(card,17,bg));
+ foreach(var p in savedAccounts.Where(x=>IsLinked(x)&&x.subject!=account.subject).ToList()){
+ var profile=p;body.Children.Add(Gap(8));
+ body.Children.Add(Box(Row(T("@"+p.username,15,white,true),H(Btn("Utiliser",()=>SwitchProfile(profile)),Gap(6),Btn("Retirer",()=>RemoveAccount(profile)))),12,bg));}
+ if(signed){body.Children.Add(Gap());body.Children.Add(Btn("+   Ajouter un autre compte",()=>PreviewAccess(null)));}
+ body.Children.Add(Gap(14));
+ body.Children.Add(Btn("Ouvrir Roblox Creator   ↗",()=>Link(Creations)));
+ body.Children.Add(Gap(7));body.Children.Add(T("Creator utilise le compte de ton navigateur. La déconnexion locale ne révoque pas les autorisations chez Roblox.",12,muted));
+ body.Children.Add(Gap(22));body.Children.Add(T("Profils publics suivis",16,white,true));body.Children.Add(Gap(6));
+ body.Children.Add(T("Le suivi public donne accès aux jeux et groupes visibles. Il ne valide pas l’identité du propriétaire.",13,muted));body.Children.Add(Gap());
+ foreach(var n in following.ToArray()){
+ var user=n;
+ body.Children.Add(Row(Btn("@"+n+"   →",()=>Search(user)),Btn("Retirer",()=>{Follow(user,false);Accounts();})));
+ body.Children.Add(Gap(5));}
+ var field=Field("");field.MaxLength=21;var hint=T("Pseudo exact du joueur",12,muted);
+ var add=Btn("Suivre",delegate{});
+ add.Click+=async delegate{
+ var n=field.Text.Trim().TrimStart('@');
+ if(!Regex.IsMatch(n,@"^[a-zA-Z0-9_]{3,20}$")){hint.Text="Entre un pseudo valide.";return;}
+ add.IsEnabled=false;hint.Text="Recherche…";
+ try{await FindUser(n,ct);ct.ThrowIfCancellationRequested();Follow(n,true);Accounts();}
+ catch(Exception e){if(!ct.IsCancellationRequested){hint.Text=Friendly(e);add.IsEnabled=true;}}};
+ add.IsDefault=true;body.Children.Add(Row(field,add));body.Children.Add(Gap(6));body.Children.Add(hint);}
+ static void Follow(string name,bool enable){
+ var updated=following.Where(x=>!String.Equals(x,name,StringComparison.OrdinalIgnoreCase)).ToList();
+ if(enable)updated.Insert(0,name);
+ try{Keep("following",updated);following=updated;}catch{MessageBox.Show("Enregistrement local indisponible.");}}
+ void PreviewAccess(Shortcut pick){
+ Guide(false);
+ var choices=V(T("1   Choisis ton compte",16,white,true),Gap(5),T("Si le pseudo affiché par Roblox est incorrect, utilise « Change Account ».",14,muted),Gap(17),
+ T("2   Sélectionne tes jeux",16,white,true),Gap(5),T(pick==null?"Coche les expériences que tu veux analyser.":"Choisis « "+pick.title+" » dans Roblox.",14,muted),
+ Gap(17),T("3   Vérifie et autorise",16,white,true),Gap(5),T("Brique Pulse demande ton profil et la lecture des statistiques. Aucun droit de publication, d’achat ou de modification.",14,muted),Gap(18));
+ if(ClientId()==""){
+ choices.Children.Add(Box(V(T("Connexion privée en attente",15,orange,true),Gap(6),T("L’accès de Brique Pulse n’est pas encore enregistré chez Roblox. Tu n’as rien à créer. Le suivi public et ton tableau de bord Roblox restent accessibles.",13,muted),Gap(),Btn("Ouvrir Roblox Creator   ↗",()=>Link(UrlFor(pick)))),16,bg));
+ }else choices.Children.Add(Btn("Continuer sur Roblox   ↗",()=>LoginBrowser(pick),true));
+ choices.Children.Add(Gap(8));choices.Children.Add(Btn("Mes comptes",Accounts));
+ Step("Autoriser Brique Pulse","Roblox affichera les permissions avant de te connecter.",choices);}
+ async void LoginBrowser(Shortcut pick){
+ string client=ClientId();
  if(String.IsNullOrEmpty(client)){
  Step("Connexion Roblox en attente","L’autorisation de Brique Pulse n’est pas encore activée pour cette version. Tu n’as rien à créer.",V(Btn("Voir les jeux publics",Login),Gap(),Btn("Vérifier les mises à jour",ReleasePage)));return;}
  Guide(true);
@@ -246,11 +294,11 @@ public partial class Pulse {
  try{await Authorize(client,timeout.Token);ct.ThrowIfCancellationRequested();
  try{Keep("client-id",client);}catch{}
  if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;Activate();
- if(pick!=null)StartGame(pick,"oauth/"+client);else Authorized();
+ if(pick!=null)StartGame(pick,"oauth/"+client);else Accounts();
  }catch(Exception e){
  if(ct.IsCancellationRequested)return;
  actions.Children.Clear();msg.Foreground=B(orange);msg.Text=timeout.IsCancellationRequested?"Délai dépassé. Rouvre Roblox pour terminer.":Friendly(e);
- actions.Children.Add(Btn("Réessayer   ↗",()=>LoginBrowser(pick,client),true));actions.Children.Add(Gap());
+ actions.Children.Add(Btn("Réessayer   ↗",()=>LoginBrowser(pick),true));actions.Children.Add(Gap());
  actions.Children.Add(Btn("Retour à l’accueil",Login));}}}
  async void Authorized(){
  Guide(false);
@@ -265,12 +313,12 @@ public partial class Pulse {
  a.ids=ids;Keep("session",a);
  }catch{if(ct.IsCancellationRequested||a!=account)return;}
  var recent=Recent();
- if(ids.Count==1){var uid=ids[0];StartGame(recent.FirstOrDefault(x=>x.uid==uid)??new Shortcut{uid=uid,title="Ton jeu Roblox"},"oauth/"+a.client);return;}
+ if(ids.Count>0)msg.Text=ids.Count+" jeu(x) autorisé(s)";
  var actual=ids.Count>0?ids:a.ids.Concat(recent.Where(g=>g.personal).Select(g=>g.uid)).Where(ValidId).Distinct().ToList();
  msg.Text=ids.Count>0?"Sélectionne un jeu.":actual.Count>0?"Roblox ne renvoie pas la liste complète. Voici tes jeux récents.":"Roblox ne fournit pas la liste. Retrouve ton jeu avec ton pseudo.";
  var search=Field(a.username??"");search.ToolTip="Pseudo Roblox ou lien du jeu";
  list.Children.Add(Row(search,Btn("Rechercher par pseudo",()=>Search(search.Text))));list.Children.Add(Gap(8));
- list.Children.Add(Btn("Modifier mes autorisations   ↗",()=>LoginBrowser(null)));list.Children.Add(Gap());
+ list.Children.Add(Btn("Modifier mes autorisations   ↗",()=>PreviewAccess(null)));list.Children.Add(Gap());
  list.Children.Add(Btn("Autres options",()=>Options(null)));
  if(ids.Count==0&&ValidId(a.subject)){
  try{var games=await FindGames(Int64.Parse(a.subject),false,null,ct);

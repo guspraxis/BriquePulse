@@ -30,7 +30,7 @@ public partial class Pulse {
  bool slim=folded||Compact();
  var nav=V();nav.Width=slim?54:176;
  nav.Children.Add(Btn(slim?"☰":"☰    Brique Pulse",()=>{folded=!folded;Draw();}));
- nav.Children.Add(Gap(22));
+ nav.Children.Add(Gap(8));var profiles=Btn(slim?"@":"Comptes Roblox",()=>{Login();Accounts();});profiles.ToolTip="Mes comptes Roblox";nav.Children.Add(profiles);nav.Children.Add(Gap(12));
  if(!demo&&avatar==null){avatar=new Image{Height=48,Width=48};var loading=LoadIcon(avatar,id);}
  if(avatar!=null){if(avatar.Parent is Panel)((Panel)avatar.Parent).Children.Remove(avatar);nav.Children.Add(avatar);nav.Children.Add(Gap());}
  var labels=new[]{"Direct","Engagement","Rétention","Revenus","Audience","Performances","Tunnels","Carte du jeu","Versions du jeu","Tests A/B","Diagnostic","Live Monitor","Mon dashboard","Objectifs","Agent de suivi","Serveur MCP"};

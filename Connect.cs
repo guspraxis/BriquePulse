@@ -68,7 +68,7 @@ public partial class Pulse {
  if(String.IsNullOrEmpty(t.access_token))throw new ApplicationException("Session Roblox invalide.");
  access=t.access_token;expiry=DateTime.UtcNow.AddSeconds(Math.Max(10,t.expires_in-90));
  if(!String.IsNullOrEmpty(t.refresh_token))a.refresh=t.refresh_token;
- account=a;Keep("session",a);}
+ CacheAccount(a);account=a;}
  const string ProfileScope="openid profile universe.analytics:read";
  static string ConsentUrl(string client,string state,string verifier){
  if(!Regex.IsMatch(client??"","^[0-9]{1,40}$"))throw new ApplicationException("Configuration de connexion indisponible.");
@@ -90,7 +90,7 @@ public partial class Pulse {
  try{
  var profile=await Who(await Bearer("oauth/"+a.client,ct),ct);
  if(ct.IsCancellationRequested||account!=a)return;Identify(a,profile);
- Keep("session",a);Authorized();
+ Keep("session",a);linkedNow=true;Accounts();
  }catch{if(ct.IsCancellationRequested||a!=account)return;
  Step("Retrouve ta session","Roblox n’a pas pu confirmer la connexion enregistrée.",V(Btn("Continuer avec Roblox   ↗",()=>LoginBrowser(null),true),Gap(),Btn("Oublier cette session",()=>{Forget();Login();})));}}
  async Task Authorize(string client,CancellationToken ct){
@@ -110,9 +110,7 @@ public partial class Pulse {
  ct.ThrowIfCancellationRequested();
  var profile=await Who(token.access_token,ct);ct.ThrowIfCancellationRequested();
  var next=new Account{client=client,ids=new List<string>()};Identify(next,profile);
- if(account.subject!=next.subject)foreach(var window in Application.Current.Windows.OfType<Pulse>().ToArray())
- if(window!=this&&window.key.StartsWith("oauth/"))window.Login();
- SetTokens(token,next);
+ SetTokens(token,next);linkedNow=true;ClosePrivateViews(this);
  }
  class Grants{public ResourceInfo[] resource_infos{get;set;}}
  class ResourceInfo{public GrantResources resources{get;set;}}
@@ -130,7 +128,7 @@ public partial class Pulse {
  using(var ms=new MemoryStream(bytes)){var img=new BitmapImage();img.BeginInit();img.CacheOption=BitmapCacheOption.OnLoad;img.DecodePixelWidth=100;img.StreamSource=ms;img.EndInit();img.Freeze();pic.Source=img;}
  }catch{}}
  static void Forget(){
- access=null;expiry=DateTime.MinValue;account=new Account{ids=new List<string>()};Keep("session",account);
+ linkedNow=false;access=null;expiry=DateTime.MinValue;account=new Account{ids=new List<string>()};Keep("session",account);
  foreach(var w in Application.Current.Windows.OfType<Pulse>().ToArray())if(w.key.StartsWith("oauth/"))w.Login();}
  static TextBox Field(string text,bool read=false){return new TextBox{Text=text,IsReadOnly=read,Background=B(bg),Foreground=B(white),CaretBrush=B(blue),Padding=new Thickness(10),BorderBrush=B(edge),FontSize=14};}
 

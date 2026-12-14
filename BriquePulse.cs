@@ -407,7 +407,7 @@ public partial class Pulse : Window {
  var status=T("Vérification de la connexion…",13,muted);
  var history=memory;
  var remember=new CheckBox{Content="Mémoriser sur ce PC",Foreground=B(muted),Margin=new Thickness(0,6,0,0)};
- string memoryKey="chat-"+(demo?"demo":(key==""?"public-":"private-")+id);
+ string memoryKey=AccountBucket(key,account)+"chat-"+(demo?"demo":(key==""?"public-":"private-")+id);
  var saved=Recall<List<string>>(memoryKey);
  if(saved!=null&&saved.Count>0){remember.IsChecked=true;if(history.Count==0)history.AddRange(saved.Take(10));}
  Action persist=()=>{try{Keep(memoryKey,remember.IsChecked==true?history:new List<string>());}catch{status.Text="Mémoire locale indisponible.";}};
@@ -509,7 +509,8 @@ public partial class Pulse : Window {
  win.desk.boards.RemoveAt(win.desk.board);win.desk.board=0;win.StoreDesk();
  if(win.Snapshot().Contains(win.key)||!win.Snapshot().Contains("562 joueurs"))throw new Exception("snapshot");
  win.Login();
- win.ClickLabel("Continuer avec Roblox");
+ win.ClickLabel("Mes comptes Roblox");
+ win.ClickLabel("Lier mon compte");
  if(ClientId()==""&&!Elements(win.scroll).OfType<TextBlock>().Any(x=>x.Text.Contains("rien à créer")))throw new Exception("client missing");
  var url=new Uri(ConsentUrl("123456","unit-state",new string('a',64)));
  if(url.Host!="apis.roblox.com"||url.AbsolutePath!="/oauth/v1/authorize"||!Uri.UnescapeDataString(url.Query).Contains("scope=openid profile universe.analytics:read&")||url.Query.Contains("secret"))throw new Exception("OAuth URL");
@@ -517,18 +518,20 @@ public partial class Pulse : Window {
  if(acct.username!="Test")throw new Exception("profile");
  bool rejected=false;try{Identify(acct,new Identity{sub="5678"});}catch(ApplicationException){rejected=true;}
  if(!rejected)throw new Exception("account mismatch");
- win.Login();win.SetupLogin(null,0);
+ win.Login();
+ acct.client="123456";acct.refresh="fixture";var other=new Account{subject="5678",client="123456",username="Other",refresh="dummy"};
+ if(AccountBucket("oauth/123456",acct)==AccountBucket("oauth/123456",other))throw new Exception("account isolation");
+ account=acct;linkedNow=true;CacheAccount(other);account=other;
+ if(savedAccounts.Count!=1||savedAccounts[0].subject!=acct.subject)throw new Exception("switch");
+ Follow("Roblox",true);Follow("roblox",true);if(following.Count!=1)throw new Exception("follow");
+ win.Accounts();
  var guideRoot=win.scroll;
- guideRoot.Measure(new Size(450,610));guideRoot.Arrange(new Rect(0,0,450,610));guideRoot.UpdateLayout();
- var guideShot=new RenderTargetBitmap(450,610,96,96,PixelFormats.Pbgra32);
+ guideRoot.Measure(new Size(680,800));guideRoot.Arrange(new Rect(0,0,680,800));guideRoot.UpdateLayout();
+ var guideShot=new RenderTargetBitmap(680,800,96,96,PixelFormats.Pbgra32);
  guideShot.Render(guideRoot);var guidePng=new PngBitmapEncoder();guidePng.Frames.Add(BitmapFrame.Create(guideShot));
  using(var f=File.Create("work/pageGuide.png"))guidePng.Save(f);
- win.ClickLabel("C’est créé");
- win.ClickLabel("Continuer");
- var field=Elements(win.scroll).OfType<TextBox>().First();
- field.Text="123456";
- win.ClickLabel("Continuer");win.ClickLabel("C’est fait");
- if(!Elements(win.scroll).OfType<TextBox>().Any(x=>x.Text==callback))throw new Exception("redirect");
+ win.RemoveAccount(other);if(linkedNow||account.refresh!=null)throw new Exception("remove");
+ savedAccounts.Clear();Follow("Roblox",false);
  win.ClickLabel("Retour");win.ClickLabel("Autres options");
  Elements(win.scroll).OfType<TextBox>().First().Text="https://create.roblox.com/dashboard/creations/experiences/123456/overview";
  win.ClickLabel("Utiliser ma clé");

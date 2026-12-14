@@ -44,7 +44,7 @@ public partial class Pulse {
  space=null;desk=null;storageProblem="";servers.Clear();pulses.Clear();hourLines.Clear();serverStatus="Recherche des serveurs…";serverAt=DateTime.MinValue;}
  void Enter(){
  if(desk!=null)return;
- space="desk3/"+(demo?"demo":(key==""?"public/":"private/")+id);
+ space=AccountBucket(key,account)+"desk3/"+(demo?"demo":(key==""?"public/":"private/")+id);
  try{desk=Vault.Get<Desk>(space);}catch{storageProblem="Historique illisible. Session en mémoire seulement.";}
  if(desk==null){
  desk=new Desk();

@@ -33,7 +33,9 @@ Le suivi interroge Roblox toutes les 30 secondes. Les bilans journaliers dépend
 
 ## Connexion guidée
 
-Dans une version configurée, clique sur **Continuer avec Roblox**. Vérifie le nom de l’application, le profil et les jeux que tu autorises sur Roblox. Une fois la demande validée, Brique Pulse affiche ton compte et les jeux accessibles. Les prochains lancements vérifient la session mémorisée. Les utilisateurs n’ont pas à créer d’application. Si la connexion est indisponible, la recherche publique reste utilisable.
+Depuis l’accueil ou la barre latérale, ouvre **Comptes Roblox**. Suivre un profil public permet de le retrouver sans ressaisir son pseudo. Ce suivi ne prouve pas l’identité du joueur et ne donne aucun droit sur ses données privées.
+
+Dans une version configurée, clique sur **Lier mon compte Roblox**, puis **Continuer sur Roblox**. Vérifie le nom de l’application, le profil et les jeux que tu autorises sur Roblox. Une fois la demande validée, Brique Pulse affiche ton compte et les jeux accessibles. Les prochains lancements vérifient la session mémorisée. Les utilisateurs n’ont pas à créer d’application. Si la connexion est indisponible, la recherche publique reste utilisable.
 
 ## Assistant Codex
 
@@ -45,7 +47,7 @@ La discussion reste dans la session du jeu, même si tu replies le panneau. **M�
 
 L’éditeur enregistre une seule application auprès de [Roblox](https://create.roblox.com/docs/cloud/auth/oauth2-registration) avec les permissions openid, profile et universe.analytics:read pour le parcours PKCE. Adresse de retour locale de test : http://localhost:49321/brique/ . Avant compilation, placer uniquement le numéro Client ID public de cette application dans RobloxClient.txt à côté de Compiler.ps1. Aucun secret ne doit être inclus. Sans identifiant configuré, la connexion commune reste en attente. L’accès public à grande échelle dépend de la validation de Roblox et de la redirection admise en production.
 
-Les sessions sont protégées par Windows. Les jeux privés disponibles dépendent des autorisations et de la réponse de Roblox. Si la liste autorisée est indisponible, l’application essaie les jeux publics du profil et les raccourcis récents. Pour révoquer un accès, utilise les paramètres du compte Roblox.
+Le panneau permet de changer de compte, de consulter les jeux accessibles, d’actualiser les autorisations et de déconnecter un compte du PC. Les historiques et les conversations des comptes autorisés sont séparés par compte et univers. La déconnexion ne supprime pas les historiques. Les sessions sont protégées par Windows. Les jeux privés disponibles dépendent des autorisations et de la réponse de Roblox. Si la liste autorisée est indisponible, l’application essaie les jeux publics du profil et les raccourcis récents. Pour révoquer un accès, utilise les paramètres du compte Roblox.
 
 ## Plugin Studio
 

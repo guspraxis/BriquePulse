@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Controls;
 using System.Security.Cryptography;
 using System.Reflection;
-[assembly:AssemblyVersion("3.0.0.0")]
+[assembly:AssemblyVersion("3.1.0.0")]
 [assembly:AssemblyProduct("Brique Pulse")]
 class Setup{
  static byte[] Read(string name){
@@ -17,7 +17,7 @@ class Setup{
  rsa.PersistKeyInCsp=false;
  rsa.FromXmlString(System.Text.Encoding.UTF8.GetString(Read("ReleaseKey.xml")));
  return rsa.VerifyData(data,"SHA256",Read("BriquePulse.sig"));}}
- static string Destination(){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BriquePulse","v3.0.0","BriquePulse.exe");}
+ static string Destination(){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BriquePulse","v3.1.0","BriquePulse.exe");}
  static void Install(bool desktop){
  var path=Destination();var exe=Read("BriquePulse.exe");
  if(!Verify(exe))throw new InvalidDataException();
@@ -38,7 +38,7 @@ class Setup{
  var app=new Application();
  var win=new Window{Title="Installation de Brique Pulse",Width=540,Height=390,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=new SolidColorBrush(Color.FromRgb(17,21,30)),ResizeMode=ResizeMode.NoResize};
  var v=new StackPanel{Margin=new Thickness(30)};
- v.Children.Add(new TextBlock{Text="Brique Pulse  /  3.0",FontSize=29,Foreground=Brushes.White,FontWeight=FontWeights.Bold});
+ v.Children.Add(new TextBlock{Text="Brique Pulse  /  3.1",FontSize=29,Foreground=Brushes.White,FontWeight=FontWeights.Bold});
  v.Children.Add(new TextBlock{Text="Installation pour ton compte Windows avec raccourci dans le menu Démarrer.\n\n"+Destination(),Foreground=Brushes.LightSteelBlue,FontSize=14,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,18)});
  var desktop=new CheckBox{Content="Ajouter un raccourci sur le bureau",Foreground=Brushes.White};
  v.Children.Add(desktop);

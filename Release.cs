@@ -18,7 +18,7 @@ using System.Diagnostics;
 using Path=System.IO.Path;
 public partial class Pulse {
 
- const string version="3.0.0";
+ const string version="3.1.0";
  const string github="https://github.com/guspraxis/BriquePulse/releases";
  class Package{public string name{get;set;}public string digest{get;set;}public string browser_download_url{get;set;}}
  class Release{public string tag_name{get;set;}public string body{get;set;}public Package[] assets{get;set;}}

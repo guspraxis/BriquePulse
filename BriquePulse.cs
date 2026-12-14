@@ -105,7 +105,7 @@ public partial class Pulse : Window {
  Title="Brique Pulse   •   Analytics Roblox";Width=1210;Height=840;MinWidth=920;MinHeight=660;WindowStartupLocation=WindowStartupLocation.CenterScreen;Background=B(bg);FontFamily=new FontFamily("Segoe UI");var layout=new DockPanel();DockPanel.SetDock(side,Dock.Right);layout.Children.Add(side);layout.Children.Add(scroll);Content=layout;
  SizeChanged+=delegate{side.Width=Math.Min(440,ActualWidth*.42);};
  PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.F11||(full&&e.Key==System.Windows.Input.Key.Escape)){Fullscreen();e.Handled=true;}};
- timer.Tick+=delegate{if(demo){ShareIfActive();RunDay();}else Refresh();};Closed+=delegate{if(tray!=null)tray.Dispose();StopSharing();timer.Stop();session.Cancel();key="";};Login();if(account.refresh!=null)AccountPage(true);Loaded+=CheckRelease;}
+ timer.Tick+=delegate{if(demo){ShareIfActive();RunDay();}else Refresh();};Closed+=delegate{if(flow!=null)flow.Cancel();if(tray!=null)tray.Dispose();StopSharing();timer.Stop();session.Cancel();key="";};Login();Loaded+=CheckRelease;}
  void Login(){
  ResetAnalysis();ClearDetails();ResetDesk();editing=false;shownPanel=null;shownPage=-1;
  timer.Stop();session.Cancel();session=new CancellationTokenSource();key="";game=null;demo=busy=updating=false;page=selected=0;notice=warning="";last=cloud=DateTime.MinValue;
@@ -116,52 +116,7 @@ public partial class Pulse : Window {
  new Metric("DailyRevenue","Revenus"," R$"),new Metric("PayingUsersCVR","Conversion payeurs"," %"),new Metric("AverageRevenuePerPayingUser","Revenu par payeur"," R$"),
  new Metric("ClientFpsAvg","FPS clients"),new Metric("ServerFrameRateAvg","FPS serveurs"),new Metric("ClientCrashCount","Crashs clients"),
  new Metric("DailyActiveUsers","Plateformes","","Platform"),new Metric("DailyActiveUsers","Pays","","Country"),new Metric("DailyActiveUsers","Origine des joueurs","","AcquisitionSource"),new Metric("DailyActiveUsers","Systèmes","","OperatingSystem"),new Metric("DailyCohortRetention","Cohortes"," %","CohortDay")};
- var input=new TextBox{Text=id,MaxLength=512};var pass=new PasswordBox{MaxLength=8192};
- foreach(Control c in new Control[]{input,pass}){c.Background=B(bg);c.Foreground=B(white);c.FontSize=16;c.Padding=new Thickness(12,9,12,9);c.BorderBrush=B(edge);}
- input.CaretBrush=pass.CaretBrush=B(orange);
- var msg=T("",13,red);var submit=Btn("Ouvrir le tableau de bord   →",delegate{},true);
- var sample=Btn("Explorer la démo",()=>{demo=true;Sample();DemoFunnels();Draw();timer.Start();});
- bool privateMode=false;
- var cancel=Btn("Annuler",Login);cancel.Visibility=Visibility.Collapsed;
- submit.IsDefault=true;
- submit.Click+=async delegate{
- var ct=session.Token;
- var parsed=ParseId(input.Text);
- if(parsed==""){msg.Text="Colle le lien Creator Dashboard de ton expérience ou son Universe ID.";return;}
- id=parsed;key=privateMode?pass.Password.Trim():"";pass.Clear();
- if(privateMode&&key==""){msg.Text="Colle la clé de lecture générée par Roblox.";return;}
- if(key.Any(c=>c<33||c>126)){key="";msg.Text="Format de clé incorrect.";return;}
- submit.IsEnabled=sample.IsEnabled=input.IsEnabled=pass.IsEnabled=false;cancel.Visibility=Visibility.Visible;msg.Foreground=B(muted);msg.Text="Connexion à Roblox…";
- try{
- if(key==""){var found=await Public(id,ct);ct.ThrowIfCancellationRequested();game=found;Record();}
- else {await Load(metrics[0],ct);live=new Metric("PeakConcurrentPlayers","Pic par minute");}
- if(ct.IsCancellationRequested)return;
- Draw();timer.Start();Refresh();
- }catch(Exception ex){if(ct.IsCancellationRequested)return;key="";msg.Text=Explain(ex);msg.Foreground=B(red);submit.IsEnabled=sample.IsEnabled=input.IsEnabled=pass.IsEnabled=true;cancel.Visibility=Visibility.Collapsed;}
- };
- var main=V();main.Width=620;main.Margin=new Thickness(0,40,0,40);scroll.Content=main;scroll.ScrollToTop();
- Action<UIElement> show=body=>{main.Children.Clear();main.Children.Add(Row(Brand(),Btn("Versions",ReleasePage)));main.Children.Add(Gap(25));main.Children.Add(Box(body,28));scroll.ScrollToTop();};
- const string dashboard="https://create.roblox.com/dashboard/creations";
- const string keys="https://create.roblox.com/dashboard/credentials?activeTab=ApiKeysTab";
- Action pick=delegate{
- var next=Btn("Continuer   →",delegate{
- var parsed=ParseId(input.Text);
- if(parsed==""){msg.Text="Ouvre ton expérience dans le Creator Dashboard et copie son adresse.";return;}
- id=parsed;msg.Text="";
- ((Panel)msg.Parent).Children.Remove(msg);
- ((Panel)cancel.Parent).Children.Remove(cancel);
- var back=Btn("Recommencer",Login);
- show(V(T("02    /    ACCÈS EN LECTURE",12,orange,true),Gap(),T("Autorise la lecture des statistiques",24,white,true),Gap(),T("Univers "+id+"   ·   Ton mot de passe reste chez Roblox.",14,muted),Gap(20),
- Btn("Ouvrir les clés API sur Roblox   ↗",()=>Link(keys)),Gap(18),
- T("1. Choisis « Create API Key » et nomme-la Brique Pulse.\n\n2. Dans Access Permissions, sélectionne uniquement ton jeu et la lecture des statistiques (universe.analytics:read).\n\n3. Vérifie les accès, puis clique sur « Save & Generate key ». Copie la clé ici. Elle sera oubliée à la déconnexion.",14,muted),Gap(16),pass,Gap(),msg,Gap(8),Row(submit,back),cancel));
- },true);
- var help=T("Dans Roblox, ouvre ton jeu et copie l’adresse de la page de présentation. Tu peux aussi saisir son Universe ID.",14,muted);
- show(V(T(privateMode?"01    /    TON EXPÉRIENCE":"SUIVI PUBLIC",12,orange,true),Gap(),T("Quel jeu veux-tu suivre ?",25,white,true),Gap(),help,Gap(18),Btn("Ouvrir mes expériences   ↗",()=>Link(dashboard)),Gap(20),T("Lien Creator Dashboard ou Universe ID",14,white,true),Gap(8),input,Gap(),msg,Gap(8),Row(privateMode?next:submit,Btn("Retour",Login)),cancel));
- };
- var start=Btn("Se connecter sur Roblox   ↗",()=>{privateMode=true;pick();Link(dashboard);},true);
- show(V(T("BIENVENUE",12,orange,true),Gap(),T("Suis les progrès de ton jeu",29,white,true),Gap(),T("Retrouve tes joueurs, tes revenus et les étapes où les joueurs quittent ton tutoriel.",15,muted),Gap(24),
- Btn("Connexion OAuth   •   Mes jeux",()=>AccountPage(account.refresh!=null),true),Gap(10),start,Gap(),T("Roblox s’ouvre dans ton navigateur. Reviens ensuite ici pour choisir ton jeu et autoriser la lecture en deux étapes.",13,muted),Gap(24),
- Box(V(T("Envie de découvrir le tableau de bord ?",15,white,true),Gap(),Row(sample,Btn("Suivre un jeu public",pick))),16,bg)));
+ Welcome();
  }
  static string ParseId(string raw){
  var match=Regex.Match(raw.Trim(),@"^(?:https://create\.roblox\.com/(?:[a-zA-Z-]+/)?dashboard/(?:creations/)?experiences/)?([1-9][0-9]{0,18})(?:[/?#].*)?$");
@@ -281,7 +236,7 @@ public partial class Pulse : Window {
  Draw();}
  void Draw(){
  Enter();
- var main=V(Row(T(channel==null?"BRIQUE   /   3.0":"●   MCP ACTIF",11,channel==null?muted:green,true),H(Btn("✦  Assistant",OpenAssistant,true),Gap(6),Btn("CSV",Export),Gap(6),Btn("Changer de jeu",Login))),Gap(16));
+ var main=V(Row(T(channel==null?"BRIQUE   /   3.1":"●   MCP ACTIF",11,channel==null?muted:green,true),H(Btn("✦  Assistant",OpenAssistant,true),Gap(6),Btn("CSV",Export),Gap(6),Btn("Changer de jeu",Login))),Gap(16));
  main.MaxWidth=1350;main.Margin=new Thickness(18,18,18,30);
  var title=T(game==null?"Univers "+id:game.name,26,white,true);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
  main.Children.Add(Row(title,T(demo?"●   DÉMO   /   DONNÉES FICTIVES":key==""?"●   SUIVI PUBLIC":"●   OPEN CLOUD",13,demo?orange:green,true)));
@@ -297,7 +252,7 @@ public partial class Pulse : Window {
  stat(live.label,Format(now,live),blue);stat("Pic observé sur 1 h",now==null?"—":Num(live.points.Max(p=>p.value.Value)),white);
  if(game!=null){if(key!="")stat("Joueurs en ligne",game.playing.HasValue?Num(game.playing.Value):"—",green);stat("Visites cumulées",game.visits.HasValue?Num(game.visits.Value):"—",white);stat("Favoris",game.favoritedCount.HasValue?Num(game.favoritedCount.Value):"—",white);}
  main.Children.Add(Tiles(Compact()?2:items.Count,items.ToArray()));main.Children.Add(Gap());main.Children.Add(Chart(live));main.Children.Add(Gap());
- if(key==""&&!demo)main.Children.Add(Box(Row(T("Ajoute une clé de lecture pour accéder à la rétention, aux revenus et à l’audience.",14,muted),Btn("Connecter une clé",Login,true))));
+ if(key==""&&!demo)main.Children.Add(Box(Row(T("Retrouve la rétention, les revenus et l’audience avec ton compte Roblox.",14,muted),Btn("Autoriser ce jeu   ↗",()=>{var chosen=new Shortcut{uid=id,title=game==null?"Ton jeu":game.name};Login();Private(chosen);},true))));
  else {main.Children.Add(T("Derniers résultats quotidiens   ·   publication différée par Roblox",14,muted));main.Children.Add(Gap());var cards=new List<FrameworkElement>();foreach(int i in order){int k=i;var box=Card(metrics[i],-1);Reorder(box,k);box.PreviewMouseLeftButtonUp+=delegate(object sender,System.Windows.Input.MouseButtonEventArgs e){e.Handled=true;selected=k;page=k/3+1;Draw();scroll.ScrollToTop();};cards.Add(box);}main.Children.Add(Tiles(Compact()?1:3,cards.ToArray()));main.Children.Add(Gap());main.Children.Add(AlertPanel());}
  }else if(page==11)main.Children.Add(Monitor());
  else if(page==12)main.Children.Add(Personal());
@@ -535,7 +490,7 @@ public partial class Pulse : Window {
  root.Measure(new Size(1080,810));root.Arrange(new Rect(0,0,1080,810));root.UpdateLayout();
  if(((FrameworkElement)root.Content).ActualWidth<500)throw new Exception("Layout "+i);bitmap.Render(root);
  var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bitmap));using(var f=File.Create("work/page"+i+".png"))enc.Save(f);}
- if(!Newer("v3.0.1")||Newer("v3.0.0")||!ValidDigest(new byte[0],"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")||ValidDigest(new byte[1],"sha256:wrong"))throw new Exception("update");
+ if(!Newer("v3.1.1")||Newer("v3.1.0")||!ValidDigest(new byte[0],"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")||ValidDigest(new byte[1],"sha256:wrong"))throw new Exception("update");
  if(Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")!="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")throw new Exception("PKCE");
  if(win.Trial().Count()!=2||!win.BeforeAfter().Any()||!win.Alerts().Any()||typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua")==null)throw new Exception("analysis");
  win.key="test-private-sentinel";
@@ -553,12 +508,24 @@ public partial class Pulse : Window {
  win.desk.boards.RemoveAt(win.desk.board);win.desk.board=0;win.StoreDesk();
  if(win.Snapshot().Contains(win.key)||!win.Snapshot().Contains("562 joueurs"))throw new Exception("snapshot");
  win.Login();
- win.ClickLabel("Connexion OAuth");win.ClickLabel("Retour");
- win.ClickLabel("Se connecter");
- Elements(win.scroll).OfType<TextBox>().First().Text="https://create.roblox.com/dashboard/creations/experiences/123456/overview";
+ win.ClickLabel("Connecter mon compte");
+ var guideRoot=win.scroll;
+ guideRoot.Measure(new Size(450,610));guideRoot.Arrange(new Rect(0,0,450,610));guideRoot.UpdateLayout();
+ var guideShot=new RenderTargetBitmap(450,610,96,96,PixelFormats.Pbgra32);
+ guideShot.Render(guideRoot);var guidePng=new PngBitmapEncoder();guidePng.Frames.Add(BitmapFrame.Create(guideShot));
+ using(var f=File.Create("work/pageGuide.png"))guidePng.Save(f);
+ win.ClickLabel("C’est créé");
  win.ClickLabel("Continuer");
+ var field=Elements(win.scroll).OfType<TextBox>().First();
+ field.Text="123456";
+ win.ClickLabel("Continuer");win.ClickLabel("C’est fait");
+ if(!Elements(win.scroll).OfType<TextBox>().Any(x=>x.Text==callback))throw new Exception("redirect");
+ win.ClickLabel("Retour");win.ClickLabel("Autres options");
+ Elements(win.scroll).OfType<TextBox>().First().Text="https://create.roblox.com/dashboard/creations/experiences/123456/overview";
+ win.ClickLabel("Utiliser ma clé");
  if(!Elements(win.scroll).OfType<PasswordBox>().Any())throw new Exception("wizard");
- win.ClickLabel("Recommencer");win.ClickLabel("Suivre un jeu");win.ClickLabel("Retour");win.ClickLabel("Explorer");
+ win.ClickLabel("Retour");win.ClickLabel("Explorer");
+ if(LinkPart("https://www.roblox.com/fr/games/123456/title")!="123456"||LinkPart("https://other.invalid/games/123456")!="")throw new Exception("link");
  Console.WriteLine("17 views, history, agent, goals, MCP, wizard, snapshot and funnels OK");
  if(args.Contains("check")){
  Console.WriteLine(CodexPath()!=null?"CLI detected":"CLI absent");
@@ -568,6 +535,12 @@ public partial class Pulse : Window {
  if(args.Contains("integration")){
  Task.Run(async delegate{
  await ReadReleases();
+ var testUser=await FindUser("Roblox",CancellationToken.None);
+ var testGames=await FindGames(testUser,false,null,CancellationToken.None);
+ var groups=await Memberships(testUser,CancellationToken.None);
+ if(testGames.data.Length<1||groups.data.Length<1)throw new Exception("discovery");
+ var groupPage=await FindGames(groups.data[0].group.id,true,null,CancellationToken.None);
+ Console.WriteLine("user + games + groups OK");
  var gameTest=await Public("994732206",CancellationToken.None);
  var instances=await GetFleet(gameTest.rootPlaceId,CancellationToken.None);
  Console.WriteLine("GitHub + public game OK "+gameTest.name+" servers "+instances.Length);

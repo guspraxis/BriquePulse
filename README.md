@@ -1,8 +1,8 @@
-# Brique Pulse 3.0
+# Brique Pulse 3.1
 
 [Installateur Windows](https://github.com/guspraxis/BriquePulse/releases/latest/download/BriqueSetup.exe) · [Version portable](https://github.com/guspraxis/BriquePulse/releases/latest/download/BriquePulse.exe)
 
-Windows 10 ou 11 avec .NET Framework 4.8 et SQLite système. L’installateur vérifie le programme intégré et le place dans LocalAppData/BriquePulse/v3.0.0. Il crée un raccourci Démarrer et, sur demande, un raccourci Bureau. Pour désinstaller, ferme l’application, retire les raccourcis et le dossier de version. Les données restent dans LocalAppData/BriquePulse. Conserve ce dossier si tu veux retrouver les rapports.
+Windows 10 ou 11 avec .NET Framework 4.8 et SQLite système. L’installateur vérifie le programme intégré et le place dans LocalAppData/BriquePulse/v3.1.0. Il crée un raccourci Démarrer et, sur demande, un raccourci Bureau. Pour désinstaller, ferme l’application, retire les raccourcis et le dossier de version. Les données restent dans LocalAppData/BriquePulse. Conserve ce dossier si tu veux retrouver les rapports.
 
 ## Utiliser ton assistant avec MCP
 
@@ -25,13 +25,15 @@ Les données sont enregistrées par univers et mode dans une base SQLite locale 
 
 Tableau de bord Windows pour les expériences Roblox.
 
-Télécharge BriquePulse.exe et lance-le. Le mode démo fonctionne hors connexion. Pour suivre un jeu public, saisis son Universe ID. Pour accéder aux statistiques privées, crée une clé Open Cloud limitée à l’expérience avec la permission `universe.analytics:read`. Saisis-la uniquement dans l’application.
+Entre ton pseudo exact et clique sur **Rechercher**. Choisis tes jeux personnels ou un groupe. **Ouvrir** lance le suivi public. Un jeu privé peut rester invisible dans ces résultats. Retrouve-le via le compte Roblox ou un raccourci de ce PC.
 
 Le suivi interroge Roblox toutes les 30 secondes. Les bilans journaliers dépendent des délais de publication de Roblox. Les exports CSV contiennent les valeurs brutes.
 
 ## Connexion guidée
 
-Clique sur **Se connecter sur Roblox**, puis ouvre ton expérience dans le Creator Dashboard. Copie son adresse dans Brique Pulse. Pour les données privées, ouvre la page des clés depuis la deuxième étape et suis les indications. La connexion au navigateur ne transfère aucun cookie dans Brique Pulse.
+Pour les données privées, choisis **Connecter mon compte Roblox** ou **Stats privées** à côté du jeu. L’application ouvre le bon onglet Roblox et place le guide à droite. À la première utilisation, le guide explique comment enregistrer ton accès personnel en quatre étapes. Les boutons **Copier** fournissent le nom, la permission et le retour. Seul le numéro Client ID doit être recopié depuis Roblox. Ne colle jamais de secret.
+
+Lors des visites suivantes, utilise **Ouvrir** à côté d’un jeu récent ou **Mes jeux autorisés**. La sélection récente est chiffrée sur le PC. Le bouton **Retirer** supprime le raccourci. Les options avancées restent accessibles depuis **Autres options**.
 
 ## Assistant Codex
 
@@ -41,9 +43,9 @@ La discussion reste dans la session du jeu, même si tu replies le panneau. **M�
 
 ## Connexion OAuth expérimentale
 
-L’accès public et la clé personnelle restent disponibles. Pour le parcours sans clé, le propriétaire doit [enregistrer une application Roblox](https://create.roblox.com/docs/cloud/auth/oauth2-registration) et accepter ses conditions. Le client de bureau utilise PKCE et ne contient aucun secret. Enregistre le retour local de test `http://localhost:49321/brique/` et autorise uniquement `universe.analytics:read`. Déclare le Client ID numérique dans **Connexion OAuth**. La diffusion à des utilisateurs tiers dépend de la validation de Roblox et de la configuration de redirection admise en production.
+L’accès public et la clé personnelle restent disponibles. Pour le parcours sans clé, le propriétaire doit [enregistrer une application Roblox](https://create.roblox.com/docs/cloud/auth/oauth2-registration) et accepter ses conditions. Le client de bureau utilise PKCE et ne contient aucun secret. Enregistre le retour local de test `http://localhost:49321/brique/` et autorise uniquement `universe.analytics:read`. Déclare le Client ID numérique dans le guide de connexion. La diffusion à des utilisateurs tiers dépend de la validation de Roblox et de la configuration de redirection admise en production.
 
-La liste affiche les univers consentis lorsque Roblox accepte la requête de découverte sans secret. Si elle échoue, colle un lien Creator Dashboard. Le nom du groupe et la miniature dépendent des données publiques disponibles. Le bouton **Autre jeu** ouvre une deuxième fenêtre. La session de renouvellement est protégée par Windows dans LocalAppData/BriquePulse. **Oublier la session** retire la session locale. Pour révoquer l’accès, utilise aussi les paramètres Roblox.
+La liste affiche les univers consentis lorsque Roblox accepte la requête de découverte sans secret. Si elle échoue, utilise un jeu récent, la recherche par pseudo ou le lien Creator Dashboard. Le nom du groupe et la miniature dépendent des données publiques disponibles. Le bouton **Autre jeu** ouvre une deuxième fenêtre. La session de renouvellement est protégée par Windows dans LocalAppData/BriquePulse. **Oublier la connexion sur ce PC** retire la session locale. Pour révoquer l’accès, utilise aussi les paramètres Roblox.
 
 ## Plugin Studio
 

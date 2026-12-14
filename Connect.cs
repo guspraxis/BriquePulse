@@ -78,8 +78,8 @@ public partial class Pulse {
  var ctx=await server.GetContextAsync();
  var q=ctx.Request.QueryString;code=q["code"];
  bool ok=ctx.Request.IsLocal&&ctx.Request.Url.AbsolutePath=="/brique/"&&q["state"]==state&&!String.IsNullOrEmpty(code);
- var bytes=Encoding.UTF8.GetBytes(ok?"Autorisation recue. Retourne dans Brique Pulse.":"Connexion annulee.");
- ctx.Response.ContentType="text/plain";ctx.Response.Close(bytes,false);
+ var bytes=Encoding.UTF8.GetBytes(ok?"Tu peux fermer cet onglet. Brique Pulse vérifie ton accès.":"Autorisation annulée. Reviens dans Brique Pulse.");
+ ctx.Response.ContentType="text/plain; charset=utf-8";ctx.Response.Close(bytes,false);
  if(!ok)throw new ApplicationException("Connexion annulée ou réponse invalide.");}}
  var token=await PostForm<Tokens>("token",new Dictionary<string,string>{{"client_id",client},{"grant_type","authorization_code"},{"redirect_uri",callback},{"code",code},{"code_verifier",verifier}},ct);
  ct.ThrowIfCancellationRequested();
@@ -103,57 +103,6 @@ public partial class Pulse {
  static void Forget(){
  access=null;expiry=DateTime.MinValue;account=new Account{ids=new List<string>()};Keep("session",account);
  foreach(var w in Application.Current.Windows.OfType<Pulse>().ToArray())if(w.key.StartsWith("oauth/"))w.Login();}
- void AccountPage(bool resume=false){
- var token=session.Token;
- var input=Field(account.client??"");var address=Field("");var info=T("",13,orange);
- var games=V();var connect=Btn("Autoriser avec Roblox   ↗",delegate{},true);
- var list=Btn("Mes expériences",delegate{});
- var add=Btn("Ouvrir",delegate{});
- Action<string> open=async universe=>{
- if(universe==""||account.refresh==null){info.Text="Connecte Roblox, puis indique ton expérience.";return;}
- info.Text="Vérification de l’accès…";
- try{
- var auth="oauth/"+account.client;
- var rows=await Query(universe,auth,new Metric("DailyActiveUsers","DAU"),token);
- token.ThrowIfCancellationRequested();
- if(!account.ids.Contains(universe)){account.ids.Add(universe);Keep("session",account);}
- id=universe;key=auth;metrics[0].points=rows.SelectMany(x=>x.dataPoints).ToList();
- live=new Metric("PeakConcurrentPlayers","Pic par minute");Draw();timer.Start();Refresh();
- }catch(Exception e){info.Text=Explain(e);}};
- add.Click+=delegate{open(ParseId(address.Text));};
- Func<Task> load=async delegate{
- info.Text="Recherche des jeux autorisés…";games.Children.Clear();
- var a=account;
- try{
- var bearer=await Bearer("oauth/"+a.client,token);
- var result=await PostForm<Grants>("token/resources",new Dictionary<string,string>{{"client_id",a.client},{"token",bearer}},token);
- var ids=result.resource_infos.Where(x=>x.resources!=null&&x.resources.universe!=null).SelectMany(x=>x.resources.universe.ids).Where(x=>ParseId(x)==x&&x!="").Distinct().ToList();
- if(a!=account||token.IsCancellationRequested)return;
- if(ids.Count>0){a.ids=ids;Keep("session",a);}
- info.Text=ids.Count==0?"Colle le lien d’un jeu autorisé ci-dessous.":"Choisis un jeu personnel ou de groupe.";
- }catch{info.Text="Liste indisponible. Essaie un lien autorisé ou reconnecte Roblox.";}
- foreach(var uid in a.ids.ToArray()){
- if(token.IsCancellationRequested||account!=a)return;
- var universe=uid;
- var pic=new Image{Width=46,Height=46};
- var caption=T("Univers "+uid,14,white,true);
- games.Children.Add(Box(Row(H(pic,Gap(9),caption),Btn("Ouvrir",()=>open(universe))),9,bg));
- var iconTask=LoadIcon(pic,uid);
- try{var g=await Public(uid,token);caption.Text=g.name+(g.creator==null?"":"\n"+(g.creator.type=="Group"?"Groupe · ":"")+g.creator.name);caption.MaxWidth=360;}catch{}
- await iconTask;
- }};
- list.Click+=async delegate{await load();};
- connect.Click+=async delegate{
- connect.IsEnabled=false;info.Text="Valide la demande dans le navigateur…";
- using(var limit=CancellationTokenSource.CreateLinkedTokenSource(token)){
- limit.CancelAfter(TimeSpan.FromMinutes(3));
- try{await Authorize(input.Text.Trim(),limit.Token);await load();}
- catch(HttpListenerException){info.Text="Retour local indisponible ou délai dépassé. Ferme les autres connexions et réessaie.";}
- catch(Exception e){info.Text=Explain(e);}finally{connect.IsEnabled=true;}}};
- var main=V(Row(Brand(),Btn("Retour",Login)),Gap(22),Box(V(T("Roblox   /   Connexion OAuth",23,white,true),Gap(),T("Première utilisation • Enregistre une application publique PKCE avec la permission universe.analytics:read. Indique cette adresse de retour de test.",13,muted),Gap(8),Field(callback,true),Gap(),Btn("Applications OAuth Roblox  ↗",()=>Link("https://create.roblox.com/dashboard/credentials?activeTab=OAuthTab")),Gap(),T("Client ID uniquement • ne colle jamais le secret",13,muted),Gap(6),input,Gap(),Row(connect,list),Gap(),T("Reconnexion chiffrée pour ton compte Windows",12,muted),Gap(),info,Gap(),games,Gap(),T("Lien du Creator Dashboard ou Universe ID"),Gap(6),Row(address,add),Gap(),Btn("Oublier la session sur ce PC",()=>{Forget();Login();}))));
- main.Width=620;main.Margin=new Thickness(0,20,0,20);scroll.Content=main;scroll.ScrollToTop();
- if(resume){var pending=load();}
- }
  static TextBox Field(string text,bool read=false){return new TextBox{Text=text,IsReadOnly=read,Background=B(bg),Foreground=B(white),CaretBrush=B(blue),Padding=new Thickness(10),BorderBrush=B(edge),FontSize=14};}
 
 }

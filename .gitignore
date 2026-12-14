@@ -2,6 +2,7 @@
 !/.gitignore
 !/BriquePulse.cs
 !/Connect.cs
+!/Onboarding.cs
 !/Analysis.cs
 !/Dashboard.cs
 !/Release.cs

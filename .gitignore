@@ -24,3 +24,4 @@
 !/.github/
 !/.github/workflows/
 !/.github/workflows/build.yml
+!/Alerts.cs

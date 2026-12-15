@@ -72,13 +72,7 @@ public partial class Pulse {
  string lastAlert="";
  void Notify(){
  var first=Alerts().FirstOrDefault();if(first==null||demo||first==lastAlert)return;
- #if !TEST
- lastAlert=first;
- try{var icon=new System.Windows.Forms.NotifyIcon{Icon=System.Drawing.SystemIcons.Information,Visible=true};
- icon.ShowBalloonTip(5000,"Brique Pulse • variation détectée",first,System.Windows.Forms.ToolTipIcon.Info);
- var delay=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(8)};
- delay.Tick+=delegate{delay.Stop();icon.Dispose();};delay.Start();}catch{}
- #endif
+ lastAlert=first;Alert("Variation détectée",first);
  }
  FrameworkElement AlertPanel(){
  var alerts=Alerts();var box=V(T("Variations à surveiller",17,white,true),Gap(8),T("Seuil de 20 % face à la moyenne des sept jours précédents. Déplace les cartes pour les réordonner.",13,muted));

@@ -30,6 +30,7 @@ public partial class Pulse {
  public List<string> actions=new List<string>();
  public List<string> completed=new List<string>();
  public List<Layout> boards=new List<Layout>();
+ public List<string> reached=new List<string>();
  public int board;
 }
  Desk desk;
@@ -74,7 +75,7 @@ public partial class Pulse {
  else if(found.inferred&&String.CompareOrdinal(date,found.date)<0)found.date=date;}
  foreach(var k in desk.history.Keys.Where(k=>String.CompareOrdinal(k.Substring(0,10),DateKey(DateTime.UtcNow.AddDays(-365)))<0).ToArray())desk.history.Remove(k);
  if(PrivateGame()&&metrics[0].points.Count>0)desk.reports[DateKey(DateTime.UtcNow)]=LocalReport();
- TrimReports();StoreDesk();RunDay();}
+ TrimReports();StoreDesk();CheckGoals();RunDay();}
  void TrimReports(){
  foreach(var day in desk.reports.Keys.OrderByDescending(x=>x).Skip(90).ToArray())desk.reports.Remove(day);}
  string GoalName(int i){return i==12?"Joueurs en ligne":metrics[i].label;}
@@ -89,7 +90,7 @@ public partial class Pulse {
  (v.HasValue&&(g.lower?v<=g.target:v>=g.target)?"    ✓ Atteint":"");}
  IEnumerable<string> GoalLines(){return desk.goals.Select(GoalText);}
  FrameworkElement Goals(){
- var v=V(T("Objectifs",23,white,true),Gap(6),T("Compare la dernière mesure disponible à ton seuil. Les taux s’expriment en pourcentage.",13,muted),Gap());
+ var v=V(T("Objectifs",23,white,true),Gap(6),T("Compare la dernière mesure disponible à ton seuil. Les taux s’expriment en pourcentage. Une alerte est envoyée quand un objectif est atteint.",13,muted),Gap());
  var choices=(PrivateGame()?Enumerable.Range(0,13):new[]{12}).ToList();
  var metric=new ComboBox{ItemsSource=choices.Select(GoalName).ToList(),SelectedIndex=0,Padding=new Thickness(9)};
  var direction=new ComboBox{ItemsSource=new[]{"Au moins","Au plus"},SelectedIndex=0,Padding=new Thickness(9)};
@@ -105,6 +106,7 @@ public partial class Pulse {
  var line=Row(T(GoalText(g),15,white,true),Btn("Retirer",()=>{desk.goals.Remove(g);SaveView();}));
  v.Children.Add(Box(V(line,Gap(),new ProgressBar{Maximum=1,Value=Math.Min(1,ratio),Background=B(bg),Foreground=B(ratio>=1?green:blue),Height=8,BorderThickness=new Thickness(0)})));
  v.Children.Add(Gap());}
+ v.Children.Add(Gap());v.Children.Add(AlertSettings());
  return v;}
  void SaveView(){StoreDesk();ShareIfActive();Draw();}
  IEnumerable<string> Compare(DateTime day){
@@ -159,7 +161,7 @@ public partial class Pulse {
  else if(game==null||game.rootPlaceId<=0){servers.Clear();serverStatus="Aucun serveur public accessible.";}
  if(!PrivateGame()&&game!=null&&warning==""&&!desk.reports.ContainsKey(DateKey(DateTime.UtcNow))){
  desk.reports[DateKey(DateTime.UtcNow)]=LocalReport();TrimReports();StoreDesk();}
- ShareIfActive();RunDay();}
+ CheckLive();CheckGoals();ShareIfActive();RunDay();}
  IEnumerable<string> Movement(){
  for(int i=pulses.Count-1;i>=1&&i>=pulses.Count-12;i--){
  var diff=pulses[i].value-pulses[i-1].value;

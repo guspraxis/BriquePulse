@@ -492,6 +492,10 @@ public partial class Pulse : Window {
  var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bitmap));using(var f=File.Create("work/page"+i+".png"))enc.Save(f);}
  if(!Newer("v3.1.1")||Newer("v3.1.0")||!ValidDigest(new byte[0],"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")||ValidDigest(new byte[1],"sha256:wrong"))throw new Exception("update");
  if(Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")!="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")throw new Exception("PKCE");
+ var steady=Enumerable.Range(0,40).Select(n=>new Tick{stamp=DateTime.UtcNow.AddMinutes(n-40),value=300}).ToList();
+ if(LiveDrop(steady)!=null)throw new Exception("live alert false positive");
+ steady.Add(new Tick{stamp=DateTime.UtcNow,value=150});
+ if(LiveDrop(steady)==null||ValidWebhook("https://example.com/api/webhooks/1/x")||!ValidWebhook("https://discord.com/api/webhooks/123456789/abcdefghijklmnopqrstuvwxyz"))throw new Exception("alerts");
  if(win.Trial().Count()!=2||!win.BeforeAfter().Any()||!win.Alerts().Any()||typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua")==null)throw new Exception("analysis");
  win.key="test-private-sentinel";
  if(win.desk.history.Count<100||!win.Compare(win.change).Any()||!win.GoalLines().Any()||!win.Outliers().Any())throw new Exception("Archive/Goals/Agent");

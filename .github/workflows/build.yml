@@ -27,7 +27,7 @@ jobs:
         if: always()
         shell: powershell
         run: |
-          foreach ($f in @("page0","page18","page19","page20","pageStart","page17")) {
+          foreach ($f in @("page0","page18-1","page19-1","page20","pageStart","page17-1")) {
             $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("work/$f.png"))
             Write-Output "BEGIN $f"
             for ($i = 0; $i -lt $b.Length; $i += 3000) { Write-Output ("B64 " + $b.Substring($i, [Math]::Min(3000, $b.Length - $i))) }

@@ -20,7 +20,7 @@ public partial class Pulse {
    new StartStep{label="Installer le plugin dans Roblox Studio",hint="Il ajoute le module de mesure à ton jeu. Coche dès que les premières données arrivent (le lendemain de la publication).",done=plugin,button="Installer le plugin",act=SavePlugin},
    new StartStep{label="Envoyer tes propres événements",hint="Pulse.Event(player, \"Code\") dans un script serveur. Le bouton « Détecter dans mes scripts » du plugin trouve les codes.",done=eventCounts.Count>0,button="Voir Événements",act=()=>Open(17)},
    new StartStep{label="Fixer un objectif",hint="Par exemple 500 joueurs actifs par jour : l’appli te prévient quand il est atteint.",done=desk!=null&&desk.goals.Count>0,button="Fixer un objectif",act=()=>Open(13)},
-   new StartStep{label="Recevoir les alertes sur Discord",hint="Facultatif : chute de joueurs, objectif atteint, résumé du matin.",done=Webhook()!=null,optional=true,button="Configurer",act=()=>Open(13)}};}
+   new StartStep{label="Recevoir les alertes sur Discord",hint="Chute de joueurs, objectif atteint, résumé du matin.",done=Webhook()!=null,optional=true,button="Configurer",act=()=>Open(13)}};}
 
  FrameworkElement Checklist(){
   if(demo||desk==null||desk.hideStart)return null;
@@ -62,7 +62,7 @@ public partial class Pulse {
   var lines=SinceYesterday();
   var v=V(T("Ce qui a changé depuis la veille",16,white,true),Gap(4),T("Dernier jour publié par Roblox, comparé au jour d’avant.",12,muted));
   if(lines.Count==0){v.Children.Add(Gap(10));v.Children.Add(T("Rien de notable : les indicateurs principaux bougent de moins de 5 %.",14,muted));}
-  foreach(var l in lines.Take(6)){v.Children.Add(Gap(10));v.Children.Add(H(new System.Windows.Shapes.Ellipse{Width=7,Height=7,Fill=B(l.Item2),Margin=new Thickness(2,0,10,0)},T(l.Item1,14,white)));}
+  foreach(var l in lines.Take(6)){v.Children.Add(Gap(10));v.Children.Add(Bullet(l.Item2,T(l.Item1,14,white)));}
   return Box(v);}
 
  // ---------- Explications des indicateurs ----------

@@ -197,9 +197,14 @@ public partial class Pulse {
   return Box(v);}
  static FrameworkElement Advice(string title,List<string> tips){
   var v=V(T(title,15,white,true));
-  foreach(var t in tips){v.Children.Add(Gap(10));v.Children.Add(H(new System.Windows.Shapes.Ellipse{Width=6,Height=6,Fill=B(accent),Margin=new Thickness(2,0,10,0)},T(t,13,white)));}
+  foreach(var t in tips){v.Children.Add(Gap(10));v.Children.Add(Bullet(accent,T(t,13,white)));}
   v.Children.Add(Gap(12));v.Children.Add(T("Repères indicatifs : chaque jeu a son rythme, compare surtout tes semaines entre elles.",12,muted));
   return Box(v);}
+ // Puce suivie d’un texte qui revient à la ligne (un StackPanel horizontal l’empêcherait).
+ static Grid Bullet(string color,TextBlock text){
+  var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});g.ColumnDefinitions.Add(new ColumnDefinition());
+  var dot=new System.Windows.Shapes.Ellipse{Width=7,Height=7,Fill=B(color),Margin=new Thickness(2,7,10,0),VerticalAlignment=VerticalAlignment.Top};
+  g.Children.Add(dot);text.VerticalAlignment=VerticalAlignment.Top;Grid.SetColumn(text,1);g.Children.Add(text);return g;}
  static FrameworkElement Empty(string title,string how){return Box(V(T(title,16,white,true),Gap(8),T(how,13,muted)));}
  static Border Fact(string caption,string value,UIElement extra=null){return Box(V(Caption(caption),Gap(8),extra==null?(UIElement)Big(value,24):Row(Big(value,24),extra)));}
  static Metric Trend(string code,string label,List<PointData> pts,string unit=""){var m=new Metric(code,label,unit);m.points.AddRange(pts);return m;}
@@ -280,14 +285,13 @@ public partial class Pulse {
    return v;}
   double week=Sum(newDaily,7,0),before=Sum(newDaily,14,7),back=Sum(returningDaily,7,0);
   var d1=metrics[3].points.LastOrDefault();
-  var length=newSession<0?null:Pill(oldSession>0?"habitués "+Num(Math.Round(oldSession,1))+" min":"",muted);
   var share=Fact("Part des actifs",week+back>0?Num(week/(week+back)," %"):"—");
   share.ToolTip="Joueurs à leur première visite / joueurs actifs, sur 7 jours.";
   var d1Tile=Fact("Reviennent le lendemain",d1==null?"—":Num(d1.value.Value," %"));
   d1Tile.ToolTip="Rétention J1 : part des nouveaux joueurs qui reviennent le lendemain de leur première visite.";
   v.Children.Add(Tiles(Compact()?2:4,
    Fact("Nouveaux · 7 j",Num(week),before>0?Pill(Change(week,before),Tone(week,before)):null),share,d1Tile,
-   Fact("Session des nouveaux",newSession<0?"—":Num(Math.Round(newSession,1))+" min",oldSession>0?length:null)));
+   Box(V(Caption("Session des nouveaux"),Gap(8),Big(newSession<0?"—":Num(Math.Round(newSession,1))+" min",24),Gap(3),T(oldSession>0?"habitués : "+Num(Math.Round(oldSession,1))+" min":"",12,muted)))));
   v.Children.Add(Gap());
   var tips=NewcomerAdvice();
   if(tips.Count>0){v.Children.Add(Advice("À regarder",tips));v.Children.Add(Gap());}

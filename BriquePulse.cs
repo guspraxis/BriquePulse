@@ -551,7 +551,11 @@ public partial class Pulse : Window {
  win.StopSharing();
  var persisted=Vault.Get<Desk>(win.space);
  if(persisted==null||persisted.history.Count!=win.desk.history.Count||persisted.boards.Count<1)throw new Exception("SQLite");
- win.page=17;win.eventPick="QuestCompleted";win.Draw();
+ foreach(int extra in new[]{18,19}){
+ win.page=extra;win.Draw();var top=win.scroll;Lay(top,1080,810);
+ win.shownPanel.ScrollToVerticalOffset(700);top.UpdateLayout();app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+ Shot(top,1080,810,"work/page"+extra+"-1.png");}
+ win.page=17;win.eventPick="CoinsCollected";win.Draw();
  for(int part=1;part<=3;part++){
  var root=win.scroll;Lay(root,1080,810);
  win.shownPanel.ScrollToVerticalOffset(part*700);root.UpdateLayout();app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));

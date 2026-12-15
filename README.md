@@ -43,6 +43,8 @@ La discussion reste dans la session du jeu, même si tu replies le panneau. **M�
 
 ## Connexion OAuth expérimentale
 
+**Connexion en un clic** : si l’application officielle Brique est configurée (constante `OfficialClient` dans Onboarding.cs), **Connecter mon compte Roblox** ouvre directement la page Roblox où l’utilisateur choisit ses jeux et autorise la lecture des statistiques. Seul le Client ID public est intégré, jamais le Client Secret. Tant que Roblox n’a pas validé l’application, elle reste privée et limitée à 10 utilisateurs.
+
 L’accès public et la clé personnelle restent disponibles. Pour le parcours sans clé, le propriétaire doit [enregistrer une application Roblox](https://create.roblox.com/docs/cloud/auth/oauth2-registration) et accepter ses conditions. Le client de bureau utilise PKCE et ne contient aucun secret. Enregistre le retour local de test `http://localhost:49321/brique/` et autorise uniquement `universe.analytics:read`. Déclare le Client ID numérique dans le guide de connexion. La diffusion à des utilisateurs tiers dépend de la validation de Roblox et de la configuration de redirection admise en production.
 
 La liste affiche les univers consentis lorsque Roblox accepte la requête de découverte sans secret. Si elle échoue, utilise un jeu récent, la recherche par pseudo ou le lien Creator Dashboard. Le nom du groupe et la miniature dépendent des données publiques disponibles. Le bouton **Autre jeu** ouvre une deuxième fenêtre. La session de renouvellement est protégée par Windows dans LocalAppData/BriquePulse. **Oublier la connexion sur ce PC** retire la session locale. Pour révoquer l’accès, utilise aussi les paramètres Roblox.

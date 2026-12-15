@@ -24,13 +24,18 @@ public partial class Pulse {
  const string KeyPage="https://create.roblox.com/dashboard/credentials?activeTab=ApiKeysTab";
  const string Creations="https://create.roblox.com/dashboard/creations";
  const string AnalyticsScope="universe.analytics:read";
+ // Client ID public de l’application OAuth officielle « Brique » (Creator Dashboard > OAuth 2.0 Apps).
+ // Ce n’est pas un secret : le flux PKCE n’utilise jamais le Client Secret, qui ne doit pas figurer ici.
+ // Vide = chaque utilisateur configure sa propre application avec le guide en quatre étapes.
+ const string OfficialClient="";
+ static bool HasOfficial(){return ValidId(OfficialClient);}
  class Shortcut{public string uid{get;set;}public string title{get;set;}public bool personal{get;set;}}
  class SearchList{public Game[] data{get;set;}public string nextPageCursor{get;set;}}
  class GroupList{public Membership[] data{get;set;}}
  class Membership{public Game group{get;set;}}
  class UniverseInfo{public long universeId{get;set;}}
  static List<Shortcut> Recent(){return Recall<List<Shortcut>>("recent-games")??new List<Shortcut>();}
- static string ClientId(){return account.client??Recall<string>("client-id")??"";}
+ static string ClientId(){return account.client??Recall<string>("client-id")??(HasOfficial()?OfficialClient:"");}
  static bool ValidId(string value){return value!=null&&Regex.IsMatch(value,@"^[1-9][0-9]{0,18}$");}
  static string LinkPart(string raw){
  var match=Regex.Match(raw.Trim(),@"^https://(?:www\.)?roblox\.com/(?:[a-zA-Z-]+/)?games/([1-9][0-9]{0,18})(?:[/?#].*)?$",RegexOptions.IgnoreCase);
@@ -86,7 +91,7 @@ public partial class Pulse {
  var saved=Recent().Where(g=>ValidId(g.uid)).Take(4).ToList();
  var primary=Btn(signed?"Mes jeux autorisés   →":"Connecter mon compte Roblox   ↗",()=>{if(signed)Authorized();else LoginBrowser(saved.Count==1&&saved[0].personal?saved[0]:null);},true);
  body.Children.Add(primary);body.Children.Add(Gap(7));
- body.Children.Add(T(signed?"Session enregistrée sur ce PC.":ClientId()==""?"Première connexion guidée dans ton navigateur.":"Choisis le jeu sur Roblox et clique sur Autoriser.",13,muted));
+ body.Children.Add(T(signed?"Session enregistrée sur ce PC.":ClientId()==""?"Première connexion guidée dans ton navigateur.":"Roblox te demandera d’autoriser Brique à lire les statistiques de ton jeu.",13,muted));
  var recent=saved;
  if(recent.Count>0){
  body.Children.Add(Gap(20));body.Children.Add(T("Sur ce PC",13,blue,true));
@@ -233,8 +238,10 @@ public partial class Pulse {
  string client=explicitId??ClientId();
  if(String.IsNullOrEmpty(client)){SetupLogin(pick,0);Link(AppPage);return;}
  Guide(true);
- var msg=T("Sélectionne "+(pick==null?"les jeux à suivre":"« "+pick.title+" »")+" et accepte la lecture des statistiques. Cette fenêtre reprendra automatiquement.",15);
- var actions=V(Btn("Corriger ma configuration",()=>{setupId=client;SetupLogin(pick,1);Link(AppPage);}));
+ var msg=T("Connecte-toi à Roblox si besoin, sélectionne "+(pick==null?"les jeux à suivre":"« "+pick.title+" »")+" puis clique sur « Autoriser ». Cette fenêtre reprendra automatiquement.",15);
+ var official=client==OfficialClient&&HasOfficial();
+ var actions=V(T("Brique demande uniquement la lecture des statistiques ("+AnalyticsScope+"). Aucun mot de passe ni accès en écriture. Tu peux retirer l’accès à tout moment dans les paramètres Roblox.",13,muted));
+ if(!official){actions.Children.Add(Gap());actions.Children.Add(Btn("Corriger ma configuration",()=>{setupId=client;SetupLogin(pick,1);Link(AppPage);}));}
  var ct=Step("Confirme sur Roblox","Connexion sécurisée dans ton navigateur",V(msg,Gap(),actions));
  using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct)){
  timeout.CancelAfter(TimeSpan.FromMinutes(5));
@@ -246,7 +253,7 @@ public partial class Pulse {
  if(ct.IsCancellationRequested)return;
  actions.Children.Clear();msg.Foreground=B(orange);msg.Text=timeout.IsCancellationRequested?"Délai dépassé. Rouvre Roblox pour terminer.":Friendly(e);
  actions.Children.Add(Btn("Réessayer   ↗",()=>LoginBrowser(pick,client),true));actions.Children.Add(Gap());
- actions.Children.Add(Btn("Vérifier la configuration",()=>{setupId=client;SetupLogin(pick,1);Link(AppPage);}));}}}
+ if(!official)actions.Children.Add(Btn("Vérifier la configuration",()=>{setupId=client;SetupLogin(pick,1);Link(AppPage);}));}}}
  async void Authorized(){
  Guide(false);
  var list=V();var msg=T("Recherche de tes expériences…",14,muted);

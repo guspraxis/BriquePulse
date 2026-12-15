@@ -245,7 +245,7 @@ public partial class Pulse : Window {
  if(warning!="")main.Children.Add(T(warning,13,red));
  main.Children.Add(Gap(19));
  var tabs=SectionTabs();if(tabs!=null){main.Children.Add(tabs);main.Children.Add(Gap(8));}
- if((page>0&&page<6)||page==17){var range=H();foreach(int d in new[]{7,30}){int n=d;range.Children.Add(Btn(d+" j",()=>{days=n;Draw();},days==n));range.Children.Add(Gap(4));}main.Children.Add(range);main.Children.Add(Gap());}
+ if(page>0&&page<6){var range=H();foreach(int d in new[]{7,30}){int n=d;range.Children.Add(Btn(d+" j",()=>{days=n;Draw();},days==n));range.Children.Add(Gap(4));}main.Children.Add(range);main.Children.Add(Gap());}
  if(page==0){
  var now=live.points.LastOrDefault();
  var items=new List<FrameworkElement>();
@@ -299,13 +299,15 @@ public partial class Pulse : Window {
  public List<Tuple<string,double>> steps=new List<Tuple<string,double>>();
  public string Loss(){
  if(steps.Count<2)return "Pas assez d’étapes pour calculer une perte.";
- int worst=0;double diff=0;
- for(int i=1;i<steps.Count;i++){
- double d=steps[i-1].Item2-steps[i].Item2;
- if(d>diff){diff=d;worst=i;}}
- if(worst==0)return "Aucune baisse entre les étapes mesurées.";
- var a=steps[worst-1];var b=steps[worst];
- return "Plus forte baisse entre "+a.Item1+" et "+b.Item1+"   ·   "+Num(diff)+" joueurs en moins ("+Num(diff/a.Item2," %")+").";}
+ int worst=Worst();
+ if(worst<0)return "Aucune baisse entre les étapes mesurées.";
+ var a=steps[worst-1];var b=steps[worst];double diff=a.Item2-b.Item2;
+ return "Plus forte perte entre "+a.Item1+" et "+b.Item1+"   ·   "+Num(diff)+" joueurs en moins ("+Num(diff/a.Item2," %")+").";}
+ // Étape qui conserve la plus petite part de l’étape précédente (-1 si aucune baisse).
+ public int Worst(){
+ int worst=-1;double rate=1;
+ for(int i=1;i<steps.Count;i++){double a=steps[i-1].Item2;if(a>0&&steps[i].Item2/a<rate){rate=steps[i].Item2/a;worst=i;}}
+ return worst;}
  }
  List<Funnel> funnels=new List<Funnel>();
  string funnelStatus="Recherche des tunnels…";
@@ -527,7 +529,10 @@ public partial class Pulse : Window {
  win.StopSharing();
  var persisted=Vault.Get<Desk>(win.space);
  if(persisted==null||persisted.history.Count!=win.desk.history.Count||persisted.boards.Count<1)throw new Exception("SQLite");
- win.page=17;win.Draw();win.ClickLabel("Ajouter l’étape");if(win.funnelDraft.Count!=1)throw new Exception("event funnel draft");win.funnelDraft.Clear();
+ win.page=17;win.eventPick="QuestCompleted";win.Draw();
+ {var tall=win.scroll;tall.Measure(new Size(1080,2600));tall.Arrange(new Rect(0,0,1080,2600));tall.UpdateLayout();app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+ var shot=new RenderTargetBitmap(1080,2600,96,96,PixelFormats.Pbgra32);shot.Render(tall);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(shot));using(var f=File.Create("work/page17-long.png"))png.Save(f);}
+ win.ClickLabel("Ajouter l’étape");if(win.funnelDraft.Count!=1)throw new Exception("event funnel draft");win.funnelDraft.Clear();
  win.page=12;win.Draw();win.ClickLabel("Personnaliser");win.ClickLabel("+ Vue");win.ClickLabel("Terminer");
  if(win.desk.boards.Count<2)throw new Exception("views");
  win.desk.boards.RemoveAt(win.desk.board);win.desk.board=0;win.StoreDesk();

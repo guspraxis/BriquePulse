@@ -102,6 +102,8 @@ public partial class Pulse {
   return list.OrderByDescending(s=>s.week).ToList();}
 
  static string Change(double now,double before){return before<=0?"":(now>=before?"+":"")+Num(now/before-1," %");}
+ // Vert ou rouge seulement au-delà de 2 % d’écart, gris sinon.
+ static string Tone(double now,double before){return before<=0||Math.Abs(now/before-1)<.02?muted:now>before?green:red;}
 
  // Entonnoir à partir d’événements : joueurs uniques sur 7 jours pour chaque étape.
  Funnel EventFunnel(string saved){
@@ -118,8 +120,7 @@ public partial class Pulse {
   var v=new StackPanel();
   if(f.steps.Count==0)return v;
   double top=Math.Max(1,f.steps.Max(s=>s.Item2));
-  int worst=-1;double worstRate=1;
-  for(int i=1;i<f.steps.Count;i++){double a=f.steps[i-1].Item2;if(a>0&&f.steps[i].Item2/a<worstRate){worstRate=f.steps[i].Item2/a;worst=i;}}
+  int worst=f.Worst();double worstRate=worst<0?1:f.steps[worst].Item2/f.steps[worst-1].Item2;
   for(int i=0;i<f.steps.Count;i++){
    var s=f.steps[i];
    UIElement badge;
@@ -169,7 +170,7 @@ public partial class Pulse {
   var watch=stats.FirstOrDefault(s=>s.drop);
   var tiles=new List<FrameworkElement>{
    Box(V(Caption("Événements suivis"),Gap(8),Big(stats.Count.ToString(),26))),
-   Box(V(Caption("Déclenchements · 7 j"),Gap(8),Row(Big(Num(total),26),before>0?(UIElement)Pill(Change(total,before),total>=before?green:red):Gap(1)))),
+   Box(V(Caption("Déclenchements · 7 j"),Gap(8),Row(Big(Num(total),26),before>0?(UIElement)Pill(Change(total,before),Tone(total,before)):Gap(1)))),
    Box(V(Caption("Plus forte hausse"),Gap(8),T(rising==null||rising.week<=rising.prev?"—":rising.name,16,white,true),Gap(3),T(rising==null||rising.week<=rising.prev?"aucune sur 7 jours":Change(rising.week,rising.prev)+" sur 7 jours",12,green))),
    Box(V(Caption("À surveiller"),Gap(8),T(watch==null?"Rien à signaler":watch.name,16,watch==null?muted:white,true),Gap(3),T(watch==null?"aucune chute brutale":"chute hier",12,watch==null?muted:red)))};
   v.Children.Add(Tiles(Compact()?2:4,tiles.ToArray()));v.Children.Add(Gap());
@@ -201,7 +202,7 @@ public partial class Pulse {
     Func<UIElement,int,UIElement> cell=(e,c)=>{var fe=(FrameworkElement)e;fe.IsHitTestVisible=false;fe.VerticalAlignment=VerticalAlignment.Center;fe.Margin=new Thickness(c==0?10:0,10,c==6?8:12,10);if(c>0&&c<6)fe.HorizontalAlignment=HorizontalAlignment.Right;return fe;};
     put(r,0,cell(H(st.drop?(UIElement)new Ellipse{Width=7,Height=7,Fill=B(red),Margin=new Thickness(0,0,8,0)}:Gap(0),T(st.name,14,on?accent:white,on)),0));
     put(r,1,cell(Big(Num(st.week),15),1));
-    put(r,2,cell(st.prev>0?(UIElement)Pill(Change(st.week,st.prev),st.week>=st.prev?green:red):T("nouveau",12,muted),2));
+    put(r,2,cell(st.prev>0?(UIElement)Pill(Change(st.week,st.prev),Tone(st.week,st.prev)):T("nouveau",12,muted),2));
     put(r,3,cell(T(st.users<0?"—":Num(Math.Round(st.users)),14,white),3));
     put(r,4,cell(T(st.reach<0?"—":Num(st.reach," %"),14,white),4));
     put(r,5,cell(T(st.perPlayer<0?"—":st.perPlayer.ToString("0.0",CultureInfo.GetCultureInfo("fr-FR")),14,muted),5));
@@ -211,7 +212,9 @@ public partial class Pulse {
    table.Children.Add(g);};
   eventSearch.TextChanged+=delegate{eventFilter=eventSearch.Text.Trim();fill();};
   fill();
-  var searchBox=new Grid{Width=220};searchBox.Children.Add(eventSearch);
+  var hint=T("Filtrer par nom…",13,muted);hint.IsHitTestVisible=false;hint.Margin=new Thickness(12,0,0,0);hint.Visibility=eventFilter==""?Visibility.Visible:Visibility.Collapsed;
+  eventSearch.TextChanged+=delegate{hint.Visibility=eventSearch.Text==""?Visibility.Visible:Visibility.Collapsed;};
+  var searchBox=new Grid{Width=220};searchBox.Children.Add(eventSearch);searchBox.Children.Add(hint);
   v.Children.Add(Box(V(Row(T("Tous les événements",16,white,true),searchBox),Gap(6),
    T("Part des actifs : joueurs ayant déclenché l’événement / joueurs actifs du même jour, en moyenne sur 7 jours. Par joueur : déclenchements / joueurs uniques sur 7 jours.",12,muted),Gap(14),table)));
 
@@ -220,7 +223,8 @@ public partial class Pulse {
    v.Children.Add(Gap());
    var count=new Metric("Event",pick.name+"   ·   déclenchements");count.points.AddRange(pick.daily);
    var people=new Metric("EventUsers",pick.name+"   ·   joueurs");people.points.AddRange(pick.people);
-   v.Children.Add(Tiles(Compact()?1:2,Chart(count),Chart(people)));}
+   int keep=days;days=30;
+   v.Children.Add(Tiles(Compact()?1:2,Chart(count),Chart(people)));days=keep;}
 
   // Entonnoirs d’événements.
   v.Children.Add(Gap());

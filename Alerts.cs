@@ -89,7 +89,7 @@ public partial class Pulse {
   var v=V(T("Alertes",20,white,true),Gap(6),
    T("Tant que Brique Pulse est ouvert, même réduit dans la zone de notification, tu es prévenu par Windows en cas de chute brutale de joueurs en direct (−30 % face à l’heure précédente), de variation quotidienne d’au moins 20 % ou d’objectif atteint.",13,muted),Gap());
   var status=T(Webhook()==null?"Discord : non configuré":"Discord : alertes envoyées sur ton salon",14,Webhook()==null?muted:green,true);
-  var input=new PasswordBox{Background=B(bg),Foreground=B(white),CaretBrush=B(blue),Padding=new Thickness(10),MaxLength=300};
+  var input=new PasswordBox{Background=B(bg),Foreground=B(white),CaretBrush=B(accent),BorderBrush=B(edge),Padding=new Thickness(10),MaxLength=300};
   var msg=T("",13,orange);
   var save=Btn("Enregistrer",()=>{
    var url=input.Password.Trim();input.Clear();

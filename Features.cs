@@ -85,6 +85,9 @@ public partial class Pulse {
 
  // Moyennes quotidiennes archivées sur ce PC (365 jours) ; une période doit être couverte à 70 % au moins.
  IEnumerable<string> ComparePeriods(DateTime a,DateTime b,int len){
+  foreach(var r in CompareRows(a,b,len))yield return r.Item1+"     "+r.Item2+"   →   "+r.Item3+"     "+r.Item4;}
+ // Ligne de comparaison : indicateur, moyenne A, moyenne B, écart, sens (1 mieux, -1 moins bien, 0 stable).
+ IEnumerable<Tuple<string,string,string,string,int>> CompareRows(DateTime a,DateTime b,int len){
   for(int k=0;k<12;k++){
    var m=metrics[k];var left=new List<double>();var right=new List<double>();
    for(int j=0;j<len;j++){
@@ -94,7 +97,8 @@ public partial class Pulse {
    if(left.Count<Math.Ceiling(len*.7)||right.Count<Math.Ceiling(len*.7))continue;
    double x=left.Average(),y=right.Average();
    var delta=m.unit==" %"?((y-x)*100).ToString("+0.0;-0.0;0.0",CultureInfo.GetCultureInfo("fr-FR"))+" pts":x>0?(y>=x?"+":"")+Num(y/x-1," %"):"";
-   yield return m.label+"     "+Num(x,m.unit)+"   →   "+Num(y,m.unit)+"     "+delta;}}
+   double change=m.unit==" %"?(y-x)*100:x>0?(y/x-1)*100:0;int sense=Math.Abs(change)<.5?0:(change>0)==(m.code!="ClientCrashCount")?1:-1;
+   yield return Tuple.Create(m.label,Num(x,m.unit),Num(y,m.unit),delta,sense);}}
 
  FrameworkElement PeriodView(){
   var v=V(T("Comparer deux périodes",22,white,true),Gap(6),T("Moyennes quotidiennes archivées sur ce PC. Compare par exemple cette semaine à la même semaine du mois dernier.",13,muted),Gap());
@@ -106,7 +110,25 @@ public partial class Pulse {
   v.Children.Add(Box(Tiles(Compact()?1:3,V(T("Période A   ·   début",13,muted),Gap(6),picker(periodA,d=>periodA=d)),V(T("Période B   ·   début",13,muted),Gap(6),picker(periodB,d=>periodB=d)),V(T("Durée",13,muted),Gap(6),len))));
   v.Children.Add(Gap());
   var title="A : "+periodA.ToString("dd MMM")+" → "+periodA.AddDays(periodLen-1).ToString("dd MMM")+"     B : "+periodB.ToString("dd MMM")+" → "+periodB.AddDays(periodLen-1).ToString("dd MMM");
-  v.Children.Add(Listing(title,ComparePeriods(periodA,periodB,periodLen),"Pas assez de jours archivés sur l’une des deux périodes. L’historique se remplit à chaque ouverture de Brique Pulse."));
+  var rows=CompareRows(periodA,periodB,periodLen).ToList();
+  if(rows.Count==0)v.Children.Add(Listing(title,new string[0],"Pas assez de jours archivés sur l’une des deux périodes. L’historique se remplit à chaque ouverture de Brique Pulse."));
+  else{
+   var g=new Grid();
+   foreach(var w in new[]{2.2,1,1,1})g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(w,GridUnitType.Star)});
+   Action<int,int,UIElement> put=(r,c,e)=>{Grid.SetRow(e,r);Grid.SetColumn(e,c);g.Children.Add(e);};
+   g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+   var heads=new[]{"Indicateur","Période A","Période B","Écart"};
+   for(int c=0;c<4;c++){var h=Caption(heads[c]);h.Margin=new Thickness(0,0,0,10);if(c>0)h.HorizontalAlignment=HorizontalAlignment.Right;put(0,c,h);}
+   int i=1;
+   foreach(var r in rows){
+    g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+    var line=new Border{BorderBrush=B(edge),BorderThickness=new Thickness(0,1,0,0)};Grid.SetColumnSpan(line,4);put(i,0,line);
+    var name=T(r.Item1,14,white);name.Margin=new Thickness(0,11,0,11);name.VerticalAlignment=VerticalAlignment.Center;put(i,0,name);
+    var left=Big(r.Item2,15,muted);left.FontWeight=FontWeights.Normal;left.HorizontalAlignment=HorizontalAlignment.Right;left.VerticalAlignment=VerticalAlignment.Center;put(i,1,left);
+    var right=Big(r.Item3,15,white);right.HorizontalAlignment=HorizontalAlignment.Right;right.VerticalAlignment=VerticalAlignment.Center;put(i,2,right);
+    if(r.Item4!="")put(i,3,Pill(r.Item4,r.Item5>0?green:r.Item5<0?red:muted));
+    i++;}
+   v.Children.Add(Box(V(T(title,15,white,true),Gap(14),g)));}
   v.Children.Add(Gap(6));v.Children.Add(T("Une différence entre deux périodes peut venir des vacances, d’un événement Roblox ou d’une mise à jour : vérifie le contexte avant de conclure.",12,muted));
   return v;}
 

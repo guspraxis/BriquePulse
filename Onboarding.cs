@@ -120,7 +120,7 @@ public partial class Pulse {
  body.Children.Add(Gap());body.Children.Add(Btn("Configurer la connexion Roblox",()=>SetupLogin(pick,0)));}
  void ExistingKey(Shortcut pick){
  Guide(false);
- var password=new PasswordBox{Background=B(bg),Foreground=B(white),CaretBrush=B(blue),Padding=new Thickness(10),MaxLength=8192};
+ var password=new PasswordBox{Background=B(bg),Foreground=B(white),CaretBrush=B(accent),BorderBrush=B(edge),Padding=new Thickness(10),MaxLength=8192};
  var msg=T("",13,orange);
  var open=Btn("Ouvrir mes statistiques",()=>{var k=password.Password.Trim();password.Clear();
  if(k.Length==0||k.Any(c=>c<33||c>126)||k.StartsWith("oauth/")){msg.Text="Vérifie ta clé personnelle de lecture.";return;}StartGame(pick,k);},true);

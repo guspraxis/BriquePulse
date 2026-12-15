@@ -112,7 +112,7 @@ public partial class Pulse {
   return f;}
  IEnumerable<string> SavedEventFunnels(){
   var saved=desk==null?new List<string>():desk.eventFunnels;
-  if(saved.Count==0&&demo)return new[]{"Premiers pas (exemple)|TutorialDone|FirstMission|QuestCompleted|BossDefeated"};
+  if(saved.Count==0&&demo)return new[]{"Quêtes (exemple)|QuestStarted|QuestCompleted|BossDefeated"};
   return saved;}
 
  // Barres d’entonnoir partagées par les parcours Roblox et les entonnoirs d’événements.
@@ -125,7 +125,11 @@ public partial class Pulse {
    var s=f.steps[i];
    UIElement badge;
    if(i==0)badge=T("départ",12,muted);
-   else{double a=f.steps[i-1].Item2;badge=a>0?(UIElement)Pill(Num(s.Item2/a," %")+" de l’étape précédente",i==worst&&worstRate<.9?red:muted):T("—",12,muted);}
+   else{
+    double a=f.steps[i-1].Item2;
+    if(a<=0)badge=T("—",12,muted);
+    else if(s.Item2>a){var more=Pill("plus que l’étape précédente",muted);more.ToolTip="Des joueurs arrivent ici sans être passés par l’étape précédente, ou l’ordre choisi ne correspond pas au jeu.";badge=more;}
+    else badge=Pill(Num(s.Item2/a," %")+" de l’étape précédente",i==worst&&worstRate<.9?red:muted);}
    var head=new Grid();
    head.ColumnDefinitions.Add(new ColumnDefinition());head.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});head.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(110)});
    var label=H(T((i+1)+"",12,muted,true),Gap(10),T(s.Item1,14,white));head.Children.Add(label);
@@ -221,8 +225,9 @@ public partial class Pulse {
   var pick=stats.FirstOrDefault(s=>s.name==eventPick);
   if(pick!=null){
    v.Children.Add(Gap());
-   var count=new Metric("Event",pick.name+"   ·   déclenchements");count.points.AddRange(pick.daily);
-   var people=new Metric("EventUsers",pick.name+"   ·   joueurs");people.points.AddRange(pick.people);
+   var count=new Metric("Event","Déclenchements par jour");count.points.AddRange(pick.daily);
+   var people=new Metric("EventUsers","Joueurs par jour");people.points.AddRange(pick.people);
+   v.Children.Add(Row(T(pick.name+"   ·   30 derniers jours",17,white,true),Btn("Fermer",()=>{eventPick=null;Draw();})));v.Children.Add(Gap(10));
    int keep=days;days=30;
    v.Children.Add(Tiles(Compact()?1:2,Chart(count),Chart(people)));days=keep;}
 

@@ -15,6 +15,8 @@ Le serveur utilise JSON-RPC sur les flux standard du processus. Aucun port rése
 
 ## Suivi et personnalisation
 
+La barre latérale regroupe l’application en sept rubriques : **Accueil**, **Mon dashboard**, **Statistiques** (engagement, rétention, revenus, audience, performances), **Joueurs** (parcours, carte du jeu, tests A/B), **Santé du jeu** (Live Monitor, diagnostic, versions), **Objectifs et alertes** et **Assistant IA** (agent de suivi, serveur MCP). Les onglets en haut de chaque rubrique donnent accès à ses pages. Le bouton **Plus** réunit l’ouverture d’un autre jeu, le plein écran, la zone de notification, le plugin Studio et les mises à jour. **Exporter** propose le rapport et le CSV.
+
 - **Live Monitor** interroge le jeu toutes les 30 secondes et jusqu’à 100 serveurs publics de la place principale environ une fois par minute. Les variations sont nettes. Les événements du plugin affichent la dernière heure publiée pour chaque signal sur 24 heures. Les départs hors grille peuvent manquer.
 - **Mon dashboard** permet de nommer plusieurs vues, de choisir les widgets, de déplacer leurs en-têtes en mode édition, de modifier la largeur et de comparer deux courbes normalisées. Les écrans étroits passent en une colonne. F11 active le plein écran. Double-clique sur l’icône dans la zone de notification pour restaurer la fenêtre.
 - **Objectifs** compare les dernières mesures aux seuils choisis. Un nouvel objectif sur la même mesure remplace le précédent.
@@ -53,7 +55,7 @@ La liste affiche les univers consentis lorsque Roblox accepte la requête de dé
 
 ## Plugin Studio
 
-1. Enregistre **BriqueStudio.lua** via **Plugin Studio** dans le dossier des plugins locaux de Roblox Studio. Redémarre Studio et ouvre ton expérience en édition.
+1. Enregistre **BriqueStudio.lua** via **Plus › Installer le plugin Roblox Studio** dans le dossier des plugins locaux de Roblox Studio. Redémarre Studio et ouvre ton expérience en édition.
 2. Ouvre la barre Brique Pulse. Vérifie les événements déjà présents, indique le tunnel, ses étapes et les codes autorisés, puis valide l’aperçu. Le plugin demande la permission de modifier les scripts. Il ajoute uniquement BriquePulse et BriqueStart dans ServerScriptService, sans écrasement. Une opération d’annulation Studio retire ces ajouts.
 3. Relie les événements aux actions réelles dans des scripts serveur. Remplace les exemples par tes libellés, garde les codes fixes et ne transmets ni données personnelles ni secrets. Chaque appel doit avoir un joueur valide. Les événements réels nécessitent un serveur publié. Le plugin ne publie rien.
 

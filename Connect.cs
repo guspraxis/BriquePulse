@@ -19,6 +19,8 @@ using Path=System.IO.Path;
 public partial class Pulse {
 
  const string callback="http://localhost:49321/brique/";
+ // Adresses de secours, déclarées dans l’application officielle, utilisées si le port principal est occupé.
+ static readonly string[] fallbackCallbacks={"http://localhost:49322/brique/","http://localhost:49323/brique/"};
  const string oauth="https://apis.roblox.com/oauth/v1/";
  static JavaScriptSerializer Json(){return new JavaScriptSerializer();}
  static string Local(string name){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BriquePulse",name+".bin");}
@@ -70,10 +72,11 @@ public partial class Pulse {
  account=a;Keep("session",a);}
  async Task Authorize(string client,CancellationToken ct){
  if(!Regex.IsMatch(client,"^[0-9]{1,40}$"))throw new ApplicationException("Indique uniquement le Client ID numérique de l’application.");
- string state=RandomCode(),verifier=RandomCode(),code;
- using(var server=new HttpListener()){
- server.Prefixes.Add(callback);server.Start();
- Link(oauth+"authorize?response_type=code&client_id="+client+"&redirect_uri="+Uri.EscapeDataString(callback)+"&scope=universe.analytics%3Aread&state="+state+"&code_challenge_method=S256&code_challenge="+Challenge(verifier));
+ string state=RandomCode(),verifier=RandomCode(),code,redirect;
+ // Une application configurée par l’utilisateur ne connaît que l’adresse principale.
+ var candidates=client==OfficialClient&&HasOfficial()?new[]{callback}.Concat(fallbackCallbacks).ToArray():new[]{callback};
+ using(var server=Listen(candidates,out redirect)){
+ Link(oauth+"authorize?response_type=code&client_id="+client+"&redirect_uri="+Uri.EscapeDataString(redirect)+"&scope=universe.analytics%3Aread&state="+state+"&code_challenge_method=S256&code_challenge="+Challenge(verifier));
  using(ct.Register(server.Stop)){
  var ctx=await server.GetContextAsync();
  var q=ctx.Request.QueryString;code=q["code"];
@@ -81,10 +84,23 @@ public partial class Pulse {
  var bytes=Encoding.UTF8.GetBytes(ok?"Tu peux fermer cet onglet. Brique Pulse vérifie ton accès.":"Autorisation annulée. Reviens dans Brique Pulse.");
  ctx.Response.ContentType="text/plain; charset=utf-8";ctx.Response.Close(bytes,false);
  if(!ok)throw new ApplicationException("Connexion annulée ou réponse invalide.");}}
- var token=await PostForm<Tokens>("token",new Dictionary<string,string>{{"client_id",client},{"grant_type","authorization_code"},{"redirect_uri",callback},{"code",code},{"code_verifier",verifier}},ct);
+ var token=await PostForm<Tokens>("token",new Dictionary<string,string>{{"client_id",client},{"grant_type","authorization_code"},{"redirect_uri",redirect},{"code",code},{"code_verifier",verifier}},ct);
  ct.ThrowIfCancellationRequested();
  SetTokens(token,new Account{client=client,ids=new List<string>()});
  }
+ static HttpListener Listen(string[] candidates,out string used){
+ HttpListenerException last=null;
+ foreach(var address in candidates){
+ var server=new HttpListener();
+ try{server.Prefixes.Add(address);server.Start();used=address;return server;}
+ catch(HttpListenerException e){last=e;server.Close();}}
+ throw last;}
+ // Demande à Roblox d’invalider la session, en plus de l’effacer sur ce PC. Sans effet bloquant si Roblox ne répond pas.
+ static async void Revoke(string client,string token){
+ try{
+ using(var form=new FormUrlEncodedContent(new Dictionary<string,string>{{"token",token},{"client_id",client}}))
+ using(await http.PostAsync(oauth+"token/revoke",form)){}
+ }catch{}}
  class Grants{public ResourceInfo[] resource_infos{get;set;}}
  class ResourceInfo{public GrantResources resources{get;set;}}
  class GrantResources{public Ids universe{get;set;}}
@@ -101,6 +117,8 @@ public partial class Pulse {
  using(var ms=new MemoryStream(bytes)){var img=new BitmapImage();img.BeginInit();img.CacheOption=BitmapCacheOption.OnLoad;img.DecodePixelWidth=100;img.StreamSource=ms;img.EndInit();img.Freeze();pic.Source=img;}
  }catch{}}
  static void Forget(){
+ var old=account;
+ if(old!=null&&!String.IsNullOrEmpty(old.client)&&!String.IsNullOrEmpty(old.refresh))Revoke(old.client,old.refresh);
  access=null;expiry=DateTime.MinValue;account=new Account{ids=new List<string>()};Keep("session",account);
  foreach(var w in Application.Current.Windows.OfType<Pulse>().ToArray())if(w.key.StartsWith("oauth/"))w.Login();}
  static TextBox Field(string text,bool read=false){return new TextBox{Text=text,IsReadOnly=read,Background=B(bg),Foreground=B(white),CaretBrush=B(blue),Padding=new Thickness(10),BorderBrush=B(edge),FontSize=14};}

@@ -104,7 +104,7 @@ public partial class Pulse {
  var find=Btn("Rechercher",()=>Search(name.Text));find.IsDefault=true;
  body.Children.Add(Row(name,find));body.Children.Add(Gap(5));body.Children.Add(T("Jeux publics et groupes   ·   un lien de jeu fonctionne aussi.",12,muted));
  body.Children.Add(Gap(18));body.Children.Add(Row(Btn("Explorer la démo",()=>{if(ct.IsCancellationRequested)return;flow.Cancel();demo=true;Sample();DemoFunnels();Draw();timer.Start();}),Btn("Autres options",()=>Options(null))));
- if(signed){body.Children.Add(Gap());body.Children.Add(Btn("Oublier la connexion sur ce PC",()=>{Forget();Login();}));}}
+ if(signed){body.Children.Add(Gap());body.Children.Add(Btn("Se déconnecter de Roblox sur ce PC",()=>{Forget();Login();}));}}
  void Private(Shortcut pick){if(account.refresh!=null)StartGame(pick,"oauth/"+account.client);else LoginBrowser(pick);}
  void Options(Shortcut pick){
  Guide(false);

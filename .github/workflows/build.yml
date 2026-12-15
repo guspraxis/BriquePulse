@@ -1,0 +1,30 @@
+# Vérifie à chaque modification que l'application et l'installateur compilent sous Windows.
+# Les fichiers produits ne sont pas signés : la signature officielle reste faite à la main, hors de GitHub.
+name: Compilation
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler Brique Pulse
+        shell: powershell
+        run: ./Compiler.ps1; if ($LASTEXITCODE) { exit 1 }
+      - name: Compiler l'installateur
+        shell: powershell
+        run: ./Setup.ps1 -SkipVerify; if ($LASTEXITCODE) { exit 1 }
+      - name: Conserver les fichiers compilés (non signés, pour test uniquement)
+        uses: actions/upload-artifact@v4
+        with:
+          name: brique-pulse-non-signe
+          path: |
+            BriquePulse.exe
+            BriqueSetup.exe
+          retention-days: 7

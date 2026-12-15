@@ -53,7 +53,32 @@ public partial class Pulse {
  var path=Path.Combine(dir,"BriquePulse.exe");
  // Une copie absente ou abîmée par un essai précédent est réécrite au lieu de bloquer la mise à jour.
  if(!File.Exists(path)||!VerifyRelease(File.ReadAllBytes(path),signature))File.WriteAllBytes(path,bytes);
- if(!VerifyRelease(File.ReadAllBytes(path),signature))throw new InvalidDataException();return path;}
+ if(!VerifyRelease(File.ReadAllBytes(path),signature))throw new InvalidDataException();
+ // Sans cela, le menu Démarrer relancerait l’ancienne version après la mise à jour.
+ try{Retarget(path,release.tag_name.Substring(1));}catch{}
+ return path;}
+ const string UninstallKey=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\BriquePulse";
+ static void Retarget(string path,string newVersion){
+ var root=Path.GetDirectoryName(Local("session"))+Path.DirectorySeparatorChar;
+ var type=Type.GetTypeFromProgID("WScript.Shell");
+ if(type!=null){
+ var shell=Activator.CreateInstance(type);
+ try{
+ foreach(var where in new[]{Environment.SpecialFolder.Programs,Environment.SpecialFolder.DesktopDirectory}){
+ var link=Path.Combine(Environment.GetFolderPath(where),"Brique Pulse.lnk");
+ if(!File.Exists(link))continue;
+ var shortcut=type.InvokeMember("CreateShortcut",System.Reflection.BindingFlags.InvokeMethod,null,shell,new object[]{link});
+ var kind=shortcut.GetType();
+ Func<string,object> get=name=>kind.InvokeMember(name,System.Reflection.BindingFlags.GetProperty,null,shortcut,null);
+ Action<string,object> set=(name,value)=>kind.InvokeMember(name,System.Reflection.BindingFlags.SetProperty,null,shortcut,new[]{value});
+ var target=get("TargetPath") as string;
+ // Uniquement les raccourcis de Brique Pulse : un raccourci du même nom vers autre chose n’est pas touché.
+ if(target==null||!target.StartsWith(root,StringComparison.OrdinalIgnoreCase))continue;
+ set("TargetPath",path);set("WorkingDirectory",Path.GetDirectoryName(path));set("IconLocation",path+",0");
+ kind.InvokeMember("Save",System.Reflection.BindingFlags.InvokeMethod,null,shortcut,null);}
+ }finally{System.Runtime.InteropServices.Marshal.ReleaseComObject(shell);}}
+ using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(UninstallKey,true)){
+ if(key!=null){key.SetValue("DisplayVersion",newVersion);key.SetValue("DisplayIcon",path+",0");}}}
  static async Task<byte[]> Download(Release release,string name){
  var asset=release.assets.First(x=>x.name==name);
  if(!Newer(release.tag_name)||asset.browser_download_url!=github+"/download/"+release.tag_name+"/"+name)throw new InvalidDataException();

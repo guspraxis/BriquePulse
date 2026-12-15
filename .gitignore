@@ -21,3 +21,6 @@
 !/Brique.ico
 !/ReleaseKey.xml
 !/BriquePulse.sig
+!/.github/
+!/.github/workflows/
+!/.github/workflows/build.yml

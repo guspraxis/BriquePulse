@@ -2,7 +2,7 @@
 
 [Installateur Windows](https://github.com/guspraxis/BriquePulse/releases/latest/download/BriqueSetup.exe) · [Version portable](https://github.com/guspraxis/BriquePulse/releases/latest/download/BriquePulse.exe)
 
-Windows 10 ou 11 avec .NET Framework 4.8 et SQLite système. L’installateur vérifie le programme intégré et le place dans LocalAppData/BriquePulse/v3.1.0. Il crée un raccourci Démarrer et, sur demande, un raccourci Bureau. Pour désinstaller, ferme l’application, retire les raccourcis et le dossier de version. Les données restent dans LocalAppData/BriquePulse. Conserve ce dossier si tu veux retrouver les rapports.
+Windows 10 ou 11 avec .NET Framework 4.8 et SQLite système. L’installateur vérifie le programme intégré et le place dans LocalAppData/BriquePulse/v3.1.0. Il crée un raccourci Démarrer et, sur demande, un raccourci Bureau. Il inscrit Brique Pulse dans **Paramètres > Applications installées**. Pour désinstaller, ferme l’application puis choisis **Désinstaller** dans cette liste. La désinstallation retire les raccourcis et les dossiers de version, puis demande si les données de LocalAppData/BriquePulse doivent aussi être supprimées. Si tu les supprimes, la connexion Roblox enregistrée est d’abord révoquée.
 
 ## Utiliser ton assistant avec MCP
 
@@ -43,11 +43,11 @@ La discussion reste dans la session du jeu, même si tu replies le panneau. **M�
 
 ## Connexion OAuth expérimentale
 
-**Connexion en un clic** : si l’application officielle Brique est configurée (constante `OfficialClient` dans Onboarding.cs), **Connecter mon compte Roblox** ouvre directement la page Roblox où l’utilisateur choisit ses jeux et autorise la lecture des statistiques. Seul le Client ID public est intégré, jamais le Client Secret. Tant que Roblox n’a pas validé l’application, elle reste privée et limitée à 10 utilisateurs.
+**Connexion en un clic** : si l’application officielle Brique est configurée (constante `OfficialClient` dans Onboarding.cs), **Connecter mon compte Roblox** ouvre directement la page Roblox où l’utilisateur choisit ses jeux et autorise la lecture des statistiques. Seul le Client ID public est intégré, jamais le Client Secret. Déclare dans cette application les trois adresses de retour `http://localhost:49321/brique/`, `http://localhost:49322/brique/` et `http://localhost:49323/brique/` : les deux dernières servent si le premier port est occupé. Tant que Roblox n’a pas validé l’application, elle reste privée et limitée à 10 utilisateurs.
 
 L’accès public et la clé personnelle restent disponibles. Pour le parcours sans clé, le propriétaire doit [enregistrer une application Roblox](https://create.roblox.com/docs/cloud/auth/oauth2-registration) et accepter ses conditions. Le client de bureau utilise PKCE et ne contient aucun secret. Enregistre le retour local de test `http://localhost:49321/brique/` et autorise uniquement `universe.analytics:read`. Déclare le Client ID numérique dans le guide de connexion. La diffusion à des utilisateurs tiers dépend de la validation de Roblox et de la configuration de redirection admise en production.
 
-La liste affiche les univers consentis lorsque Roblox accepte la requête de découverte sans secret. Si elle échoue, utilise un jeu récent, la recherche par pseudo ou le lien Creator Dashboard. Le nom du groupe et la miniature dépendent des données publiques disponibles. Le bouton **Autre jeu** ouvre une deuxième fenêtre. La session de renouvellement est protégée par Windows dans LocalAppData/BriquePulse. **Oublier la connexion sur ce PC** retire la session locale. Pour révoquer l’accès, utilise aussi les paramètres Roblox.
+La liste affiche les univers consentis lorsque Roblox accepte la requête de découverte sans secret. Si elle échoue, utilise un jeu récent, la recherche par pseudo ou le lien Creator Dashboard. Le nom du groupe et la miniature dépendent des données publiques disponibles. Le bouton **Autre jeu** ouvre une deuxième fenêtre. La session de renouvellement est protégée par Windows dans LocalAppData/BriquePulse. **Se déconnecter de Roblox sur ce PC** retire la session locale et demande à Roblox de la révoquer. Tu peux vérifier l’accès restant dans les paramètres Roblox.
 
 ## Plugin Studio
 
@@ -77,7 +77,7 @@ Dans Creator Hub, configure un test Roblox sur la clé texte **PulseVariant**, a
 
 ## Mises à jour
 
-Au démarrage, le client consulte les publications publiques GitHub. À partir de la v3, **Mises à jour** vérifie les empreintes SHA-256 de GitHub et la signature RSA du programme avec la clé publique intégrée. Chaque version reste dans un dossier distinct sous LocalAppData/BriquePulse. La signature détachée de Brique Pulse ne fournit pas de certificat Authenticode Windows. Les raccourcis de l’installateur pointent vers sa version.
+Au démarrage, le client consulte les publications publiques GitHub. À partir de la v3, **Mises à jour** vérifie les empreintes SHA-256 de GitHub et la signature RSA du programme avec la clé publique intégrée. Chaque version reste dans un dossier distinct sous LocalAppData/BriquePulse. Après une mise à jour, les raccourcis Brique Pulse du menu Démarrer et du Bureau pointent vers la nouvelle version. La signature détachée de Brique Pulse ne fournit pas de certificat Authenticode Windows. Les raccourcis de l’installateur pointent vers sa version.
 
 ## Tunnels
 
@@ -86,3 +86,5 @@ Les dix premiers tunnels trouvés sur les sept derniers jours UTC terminés sont
 ## Compilation
 
 Sur Windows avec .NET Framework 4.8, lance `./Compiler.ps1` dans PowerShell depuis le dossier du projet. Pour fabriquer ton propre installateur, remplace ReleaseKey.xml par ta clé publique RSA avant compilation, signe le programme avec la clé privée correspondante (RSA PKCS#1 v1.5, SHA-256, signature binaire BriquePulse.sig), puis lance Setup.ps1. La clé privée officielle reste hors du dépôt.
+
+À chaque modification, GitHub Actions compile l’application et l’installateur sous Windows (`Setup.ps1 -SkipVerify`). Les fichiers produits ne sont pas signés et servent uniquement aux tests.

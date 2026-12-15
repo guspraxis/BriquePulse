@@ -24,7 +24,7 @@ public partial class Pulse {
  Layout Board{get{return desk.boards[desk.board];}}
  Layout DefaultBoard(){return new Layout{name="Vue principale",widgets=PrivateGame()?new List<int>{12,0,3,6,13,14,15}:new List<int>{12,13,14}};}
  bool editing;
- string[] accents={"#D9623B","#7FA9D9","#7CC49A","#E3A15A"};
+ string[] accents={accent,blue,green,orange};
  string[] namesExtra={"Direct","Objectifs","Rapport local","Courbes comparées","Tunnels","Appareils","Carte des départs","Carte de fréquentation","Plateformes","Pays"};
  string WidgetName(int n){return n<12?metrics[n].label:namesExtra[n-12];}
  FrameworkElement Overlay(Layout layout){

@@ -80,7 +80,7 @@ public partial class Pulse {
  flow=CancellationTokenSource.CreateLinkedTokenSource(session.Token);
  var pin=Btn("Épinglé",delegate{});
  pin.Click+=delegate{Topmost=!Topmost;((TextBlock)pin.Content).Text=Topmost?"Épinglé":"Épingler";};
- var view=V(Row(Brand(),guided?(UIElement)H(pin,Gap(4),Btn("Retour",Login)):canBack?Btn("Retour",Login):Btn("Versions",ReleasePage)),Gap(guided?12:25),
+ var view=V(Row(Logo(),guided?(UIElement)H(pin,Gap(4),Btn("Retour",Login)):canBack?Btn("Retour",Login):Btn("Versions",ReleasePage)),Gap(guided?12:25),
  Box(V(T(title,26,white,true),Gap(8),T(sub,14,muted),Gap(20),body),26));
  view.MaxWidth=620;view.Margin=guided?new Thickness(10):new Thickness(0,32,0,40);scroll.Content=view;scroll.ScrollToTop();return flow.Token;}
  void Welcome(){
@@ -120,7 +120,7 @@ public partial class Pulse {
  body.Children.Add(Gap());body.Children.Add(Btn("Configurer la connexion Roblox",()=>SetupLogin(pick,0)));}
  void ExistingKey(Shortcut pick){
  Guide(false);
- var password=new PasswordBox{Background=B(bg),Foreground=B(white),CaretBrush=B(accent),BorderBrush=B(edge),Padding=new Thickness(10),MaxLength=8192};
+ var password=new PasswordBox{MaxLength=8192};
  var msg=T("",13,orange);
  var open=Btn("Ouvrir mes statistiques",()=>{var k=password.Password.Trim();password.Clear();
  if(k.Length==0||k.Any(c=>c<33||c>126)||k.StartsWith("oauth/")){msg.Text="Vérifie ta clé personnelle de lecture.";return;}StartGame(pick,k);},true);

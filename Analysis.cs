@@ -117,9 +117,8 @@ public partial class Pulse {
  // Conversion par produit : joueurs uniques ayant acheté / joueurs uniques ayant vu l’offre, sur 7 jours.
  IEnumerable<string> Offers(){
  if(!custom.ContainsKey("BPOffer"))yield break;
- Dictionary<string,double> bought;custom.TryGetValue("BPPurchase",out bought);
  foreach(var pair in custom["BPOffer"].Where(p=>p.Value>0).OrderByDescending(p=>p.Value).Take(12)){
- double n=0;if(bought!=null)bought.TryGetValue(pair.Key,out n);
+ double n=Count("BPPurchase",pair.Key);
  yield return pair.Key+"     "+Num(n)+" acheteurs / "+Num(pair.Value)+" joueurs exposés     "+Num(n/pair.Value," %");}}
  FrameworkElement OfferPanel(){
  return V(Listing("Offres en jeu   ·   conversion sur 7 jours UTC",Offers(),"Aucune offre mesurée. Appelle Pulse.Offer quand le joueur voit une offre, puis Pulse.Purchase après un achat validé."),Gap(6),

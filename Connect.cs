@@ -121,6 +121,6 @@ public partial class Pulse {
  if(old!=null&&!String.IsNullOrEmpty(old.client)&&!String.IsNullOrEmpty(old.refresh))Revoke(old.client,old.refresh);
  access=null;expiry=DateTime.MinValue;account=new Account{ids=new List<string>()};Keep("session",account);
  foreach(var w in Application.Current.Windows.OfType<Pulse>().ToArray())if(w.key.StartsWith("oauth/"))w.Login();}
- static TextBox Field(string text,bool read=false){return new TextBox{Text=text,IsReadOnly=read,Background=B(bg),Foreground=B(white),CaretBrush=B(blue),Padding=new Thickness(10),BorderBrush=B(edge),FontSize=14};}
+ static TextBox Field(string text,bool read=false){return new TextBox{Text=text,IsReadOnly=read,Padding=new Thickness(10),FontSize=14};}
 
 }

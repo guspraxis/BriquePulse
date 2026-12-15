@@ -77,7 +77,7 @@ public partial class Pulse {
  if(found==null)desk.builds.Add(new Milestone{label=name,date=date,inferred=true,note=""});
  else if(found.inferred&&String.CompareOrdinal(date,found.date)<0)found.date=date;}
  foreach(var k in desk.history.Keys.Where(k=>String.CompareOrdinal(k.Substring(0,10),DateKey(DateTime.UtcNow.AddDays(-365)))<0).ToArray())desk.history.Remove(k);
- if(PrivateGame()&&metrics[0].points.Count>0)desk.reports[DateKey(DateTime.UtcNow)]=LocalReport();
+ if(PrivateGame()&&Dau.points.Count>0)desk.reports[DateKey(DateTime.UtcNow)]=LocalReport();
  TrimReports();StoreDesk();CheckGoals();MorningSummary();WeeklyReport();RunDay();}
  void TrimReports(){
  foreach(var day in desk.reports.Keys.OrderByDescending(x=>x).Skip(90).ToArray())desk.reports.Remove(day);}

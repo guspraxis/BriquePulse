@@ -25,12 +25,19 @@ public partial class Pulse {
  Dictionary<string,List<PointData>> eventUsers=new Dictionary<string,List<PointData>>();
  Dictionary<string,double> eventWeekUsers=new Dictionary<string,double>();
  List<string> nativeEvents=new List<string>();
+ List<EventStat> eventStats=new List<EventStat>();
  readonly HashSet<string> eventAlerted=new HashSet<string>();
- string eventStatus="En attente des événements du plugin.",eventPick,eventFilter="";
+ const string EventsWaiting="En attente des événements du plugin.";
+ string eventStatus=EventsWaiting,eventPick,eventFilter="",funnelTitle="";
  List<string> funnelDraft=new List<string>();
- TextBox eventSearch;
 
- void ClearEvents(){eventCounts.Clear();eventUsers.Clear();eventWeekUsers.Clear();nativeEvents.Clear();eventAlerted.Clear();eventPick=null;eventStatus="En attente des événements du plugin.";}
+ void ClearEvents(){eventCounts.Clear();eventUsers.Clear();eventWeekUsers.Clear();nativeEvents.Clear();eventStats.Clear();eventAlerted.Clear();eventPick=null;eventStatus=EventsWaiting;}
+
+ // Requête Open Cloud sur un événement du module (BPEvent, BPError…), découpée par code.
+ static object EventQuery(string code,string metric,string granularity,int span){
+  var end=DateTime.UtcNow.Date;
+  return new{metric=metric,granularity=granularity,breakdown=new[]{"CustomField1"},
+   filter=new[]{new{dimension="CustomEventName",values=new[]{code},operation="In"}},startTime=Stamp(end.AddDays(-span)),endTime=Stamp(end)};}
 
  static Dictionary<string,List<PointData>> Daily(Op res){
   var map=new Dictionary<string,List<PointData>>();
@@ -43,21 +50,16 @@ public partial class Pulse {
 
  async Task LoadEvents(CancellationToken ct){
   var end=DateTime.UtcNow.Date;
-  Func<string,string,int,object> query=(metric,granularity,span)=>new{metric=metric,granularity=granularity,breakdown=new[]{"CustomField1"},
-   filter=new[]{new{dimension="CustomEventName",values=new[]{"BPEvent"},operation="In"}},startTime=Stamp(end.AddDays(-span)),endTime=Stamp(end)};
   try{
-   var counts=Daily(await FunnelCall<Op>("metrics",query("CustomEventCount","OneDay",35),ct));
-   var users=Daily(await FunnelCall<Op>("metrics",query("CustomEventCountUser","OneDay",35),ct));
-   var week=await FunnelCall<Op>("metrics",query("CustomEventCountUser","None",7),ct);
+   // Requêtes successives : l’API d’analyse limite le nombre d’appels simultanés par clé.
+   var counts=Daily(await FunnelCall<Op>("metrics",EventQuery("BPEvent","CustomEventCount","OneDay",35),ct));
+   var users=Daily(await FunnelCall<Op>("metrics",EventQuery("BPEvent","CustomEventCountUser","OneDay",35),ct));
+   var week=Daily(await FunnelCall<Op>("metrics",EventQuery("BPEvent","CustomEventCountUser","None",7),ct));
    ct.ThrowIfCancellationRequested();
-   var weekUsers=new Dictionary<string,double>();
-   foreach(var s in week.response.values??new Series[0]){
-    if(s.breakdowns==null||s.breakdowns.Length==0)continue;
-    var p=(s.dataPoints??new PointData[0]).FirstOrDefault(x=>x.value.HasValue&&x.status!="NotStatisticallySignificant");
-    if(p!=null)weekUsers[Label(s)]=p.value.Value;}
-   eventCounts=counts;eventUsers=users;eventWeekUsers=weekUsers;
+   eventCounts=counts;eventUsers=users;eventWeekUsers=week.ToDictionary(p=>p.Key,p=>p.Value[0].value.Value);
    eventStatus=counts.Count==0?"Aucun événement reçu. Appelle Pulse.Event(player, \"Code\") depuis un script serveur.":"35 derniers jours   ·   données quotidiennes Roblox en UTC";
-   foreach(var st in EventStats())if(st.drop&&eventAlerted.Add(st.shift))Alert("Événement en chute",st.shift);
+   eventStats=EventStats();
+   foreach(var st in eventStats)if(st.drop&&eventAlerted.Add(st.shift))Alert("Événement en chute",st.shift);
   }catch(Exception e){if(ct.IsCancellationRequested)return;eventStatus=Explain(e);}
   // Événements personnalisés envoyés par le jeu sans passer par Brique Pulse, si l’API accepte ce découpage.
   try{
@@ -75,16 +77,20 @@ public partial class Pulse {
   var last=pts[pts.Count-1];var before=pts.Skip(pts.Count-8).Take(7).Where(p=>last.time-p.time<=TimeSpan.FromDays(7)).ToList();
   if(before.Count<5)return null;
   double avg=before.Average(p=>p.value.Value),v=last.value.Value;
-  if(avg<20)return null;
-  if(v<=avg*.5){drop=true;return name+"   ·   "+Num(v)+" le "+Day(last)+" contre "+Num(Math.Round(avg))+" par jour en moyenne ("+Num(v/avg-1," %")+")";}
-  if(v>=avg*2&&v-avg>=20)return name+"   ·   "+Num(v)+" le "+Day(last)+" contre "+Num(Math.Round(avg))+" par jour en moyenne (+"+Num(v/avg-1," %")+")";
-  return null;}
+  drop=avg>=20&&v<=avg*.5;
+  if(avg<20||!drop&&!(v>=avg*2&&v-avg>=20))return null;
+  return name+"   ·   "+Num(v)+" le "+Day(last)+" contre "+Num(Math.Round(avg))+" par jour en moyenne ("+Change(v,avg)+")";}
+
+ // Joueurs actifs quotidiens : première série des indicateurs.
+ Metric Dau{get{return metrics[0];}}
 
  List<EventStat> EventStats(){
   var list=new List<EventStat>();
   if(eventCounts.Count==0)return list;
   var anchor=eventCounts.Values.Where(v=>v.Count>0).Max(v=>v.Last().time).AddDays(1);
   Func<List<PointData>,int,int,List<PointData>> window=(pts,from,to)=>pts.Where(p=>p.time>=anchor.AddDays(-from)&&p.time<anchor.AddDays(-to)).ToList();
+  var active=new Dictionary<DateTime,double>();
+  foreach(var p in Dau.points)active[p.time.Date]=p.value.Value;
   foreach(var pair in eventCounts){
    var st=new EventStat{name=pair.Key,daily=pair.Value};
    st.week=window(pair.Value,7,0).Sum(p=>p.value.Value);st.prev=window(pair.Value,14,7).Sum(p=>p.value.Value);
@@ -93,8 +99,8 @@ public partial class Pulse {
     st.people=people;var recent=window(people,7,0);
     if(recent.Count>0){
      st.users=recent.Average(p=>p.value.Value);
-     var dau=metrics[0].points.Where(p=>recent.Any(r=>r.time==p.time.Date)).ToList();
-     if(dau.Count>0&&dau.Average(p=>p.value.Value)>0)st.reach=Math.Min(1,st.users/dau.Average(p=>p.value.Value));}}
+     var dau=recent.Where(r=>active.ContainsKey(r.time)).Select(r=>active[r.time]).ToList();
+     if(dau.Count>0&&dau.Average()>0)st.reach=Math.Min(1,st.users/dau.Average());}}
    double unique;
    if(eventWeekUsers.TryGetValue(pair.Key,out unique)&&unique>0)st.perPlayer=st.week/unique;
    bool drop;st.shift=EventShift(pair.Key,pair.Value,out drop);st.drop=drop;
@@ -159,16 +165,13 @@ public partial class Pulse {
    var end=line.Points.Last();var dot=new Ellipse{Width=5,Height=5,Fill=B(color)};Canvas.SetLeft(dot,end.X-2.5);Canvas.SetTop(dot,end.Y-2.5);c.Children.Add(dot);};
   return c;}
 
- bool EventsBusy(){return page==17&&(funnelDraft.Count>0||(eventSearch!=null&&eventSearch.IsKeyboardFocusWithin));}
-
  FrameworkElement EventsView(){
   var v=V(T("Événements",22,white,true),Gap(6),T(eventStatus,13,muted),Gap());
-  var stats=EventStats();
+  var stats=eventStats;
   if(stats.Count==0){
    v.Children.Add(Box(V(T("Aucun événement à analyser pour l’instant",16,white,true),Gap(8),
     T("Depuis un script serveur : Pulse.Event(player, \"FirstMission\"). Déclare chaque code dans le plugin Studio (champ « Événements… autorisés »), puis publie le jeu. Roblox publie les chiffres le lendemain.",13,muted))));
-   if(nativeEvents.Count>0){v.Children.Add(Gap());v.Children.Add(Listing("Autres événements envoyés par ton jeu   ·   7 jours",nativeEvents));}
-   return v;}
+   return WithNative(v);}
   double total=stats.Sum(s=>s.week),before=stats.Sum(s=>s.prev);
   var rising=stats.Where(s=>s.prev>=20).OrderByDescending(s=>s.week/s.prev).FirstOrDefault();
   var watch=stats.FirstOrDefault(s=>s.drop);
@@ -184,43 +187,44 @@ public partial class Pulse {
    foreach(var s in shifts){sv.Children.Add(Gap(9));sv.Children.Add(H(Pill(s.drop?"chute":"hausse",s.drop?red:green),Gap(10),T(s.shift,13,white)));}
    v.Children.Add(Box(sv));v.Children.Add(Gap());}
 
-  // Tableau filtrable : la saisie filtre les lignes sans redessiner la page.
-  var table=new StackPanel();
-  eventSearch=Field(eventFilter);eventSearch.FontSize=13;eventSearch.Padding=new Thickness(10,7,10,7);eventSearch.ToolTip="Filtrer par nom";
-  Action fill=()=>{
-   table.Children.Clear();
-   var g=new Grid();
-   foreach(var w in new[]{2.0,1,1.1,1,1,.9,1.5})g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(w,GridUnitType.Star)});
-   Action<int,int,UIElement> put=(row,c,e)=>{Grid.SetRow(e,row);Grid.SetColumn(e,c);g.Children.Add(e);};
-   g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-   var heads=new[]{"Événement","7 jours","Sur 7 j","Joueurs / jour","Part des actifs","Par joueur","28 jours"};
-   for(int c=0;c<heads.Length;c++){var h=Caption(heads[c]);h.Margin=new Thickness(c==0?10:0,0,c==6?0:12,10);if(c>0&&c<6)h.HorizontalAlignment=HorizontalAlignment.Right;put(0,c,h);}
-   int r=1;
-   foreach(var s in stats.Where(x=>eventFilter==""||x.name.IndexOf(eventFilter,StringComparison.OrdinalIgnoreCase)>=0)){
-    var st=s;g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-    bool on=st.name==eventPick;
-    var back=new Border{Background=on?B(raised):Brushes.Transparent,BorderBrush=B(edge),BorderThickness=new Thickness(0,1,0,0),CornerRadius=new CornerRadius(0),Cursor=System.Windows.Input.Cursors.Hand,ToolTip="Voir le détail de "+st.name};
-    Grid.SetColumnSpan(back,7);put(r,0,back);
-    back.MouseEnter+=delegate{if(!on)back.Background=B("#1F1D1B");};back.MouseLeave+=delegate{back.Background=on?B(raised):Brushes.Transparent;};
-    back.MouseLeftButtonUp+=delegate{eventPick=on?null:st.name;Draw();};
-    Func<UIElement,int,UIElement> cell=(e,c)=>{var fe=(FrameworkElement)e;fe.IsHitTestVisible=false;fe.VerticalAlignment=VerticalAlignment.Center;fe.Margin=new Thickness(c==0?10:0,10,c==6?8:12,10);if(c>0&&c<6)fe.HorizontalAlignment=HorizontalAlignment.Right;return fe;};
-    put(r,0,cell(H(st.drop?(UIElement)new Ellipse{Width=7,Height=7,Fill=B(red),Margin=new Thickness(0,0,8,0)}:Gap(0),T(st.name,14,on?accent:white,on)),0));
-    put(r,1,cell(Big(Num(st.week),15),1));
-    put(r,2,cell(st.prev>0?(UIElement)Pill(Change(st.week,st.prev),Tone(st.week,st.prev)):T("nouveau",12,muted),2));
-    put(r,3,cell(T(st.users<0?"—":Num(Math.Round(st.users)),14,white),3));
-    put(r,4,cell(T(st.reach<0?"—":Num(st.reach," %"),14,white),4));
-    put(r,5,cell(T(st.perPlayer<0?"—":st.perPlayer.ToString("0.0",CultureInfo.GetCultureInfo("fr-FR")),14,muted),5));
-    put(r,6,cell(Spark(st.daily,st.drop?red:blue),6));
-    r++;}
-   if(r==1){g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});put(1,0,T("Aucun événement ne correspond au filtre.",13,muted));}
-   table.Children.Add(g);};
-  eventSearch.TextChanged+=delegate{eventFilter=eventSearch.Text.Trim();fill();};
-  fill();
-  var hint=T("Filtrer par nom…",13,muted);hint.IsHitTestVisible=false;hint.Margin=new Thickness(12,0,0,0);hint.Visibility=eventFilter==""?Visibility.Visible:Visibility.Collapsed;
-  eventSearch.TextChanged+=delegate{hint.Visibility=eventSearch.Text==""?Visibility.Visible:Visibility.Collapsed;};
-  var searchBox=new Grid{Width=220};searchBox.Children.Add(eventSearch);searchBox.Children.Add(hint);
+  // Tableau filtrable : les lignes sont construites une fois, la saisie ne fait que les masquer.
+  var g=Table(2.0,1,1.1,1,1,.9,1.5);
+  var heads=new[]{"Événement","7 jours","Sur 7 j","Joueurs / jour","Part des actifs","Par joueur","28 jours"};
+  int top=AddRow(g);
+  for(int c=0;c<heads.Length;c++){var h=Caption(heads[c]);h.Margin=new Thickness(c==0?10:0,0,c==6?0:12,10);if(c>0&&c<6)h.HorizontalAlignment=HorizontalAlignment.Right;Put(g,top,c,h);}
+  var rows=new List<Tuple<string,UIElement[]>>();
+  foreach(var s in stats){
+   var st=s;int r=AddRow(g);bool on=st.name==eventPick;
+   var idle=on?B(raised):Brushes.Transparent;
+   var back=new Border{Background=idle,BorderBrush=B(edge),BorderThickness=new Thickness(0,1,0,0),Cursor=System.Windows.Input.Cursors.Hand,ToolTip="Voir le détail de "+st.name};
+   back.MouseEnter+=delegate{if(!on)back.Background=B(hover);};back.MouseLeave+=delegate{back.Background=idle;};
+   back.MouseLeftButtonUp+=delegate{eventPick=on?null:st.name;Draw();};
+   var cells=new UIElement[]{
+    H(st.drop?(UIElement)new Ellipse{Width=7,Height=7,Fill=B(red),Margin=new Thickness(0,0,8,0)}:Gap(0),T(st.name,14,on?accent:white,on)),
+    Big(Num(st.week),15),
+    st.prev>0?(UIElement)Pill(Change(st.week,st.prev),Tone(st.week,st.prev)):T("nouveau",12,muted),
+    T(st.users<0?"—":Num(Math.Round(st.users)),14,white),
+    T(st.reach<0?"—":Num(st.reach," %"),14,white),
+    T(st.perPlayer<0?"—":st.perPlayer.ToString("0.0",fr),14,muted),
+    Spark(st.daily,st.drop?red:blue)};
+   Put(g,r,0,back,7);
+   for(int c=0;c<cells.Length;c++){
+    var fe=(FrameworkElement)cells[c];fe.IsHitTestVisible=false;fe.VerticalAlignment=VerticalAlignment.Center;
+    fe.Margin=new Thickness(c==0?10:0,10,c==6?8:12,10);if(c>0&&c<6)fe.HorizontalAlignment=HorizontalAlignment.Right;Put(g,r,c,fe);}
+   rows.Add(Tuple.Create(st.name,new UIElement[]{back}.Concat(cells).ToArray()));}
+  var none=T("Aucun événement ne correspond au filtre.",13,muted);Put(g,AddRow(g),0,none,7);
+  var search=Field(eventFilter);search.FontSize=13;search.Padding=new Thickness(10,7,10,7);search.ToolTip="Filtrer par nom";
+  var hint=T("Filtrer par nom…",13,muted);hint.IsHitTestVisible=false;hint.Margin=new Thickness(12,0,0,0);
+  Action filter=()=>{
+   int shown=0;
+   foreach(var row in rows){bool keep=eventFilter==""||row.Item1.IndexOf(eventFilter,StringComparison.OrdinalIgnoreCase)>=0;if(keep)shown++;foreach(var e in row.Item2)e.Visibility=keep?Visibility.Visible:Visibility.Collapsed;}
+   none.Visibility=shown==0?Visibility.Visible:Visibility.Collapsed;
+   hint.Visibility=search.Text==""?Visibility.Visible:Visibility.Collapsed;};
+  search.TextChanged+=delegate{eventFilter=search.Text.Trim();filter();};
+  filter();
+  var searchBox=new Grid{Width=220};searchBox.Children.Add(search);searchBox.Children.Add(hint);
   v.Children.Add(Box(V(Row(T("Tous les événements",16,white,true),searchBox),Gap(6),
-   T("Part des actifs : joueurs ayant déclenché l’événement / joueurs actifs du même jour, en moyenne sur 7 jours. Par joueur : déclenchements / joueurs uniques sur 7 jours.",12,muted),Gap(14),table)));
+   T("Part des actifs : joueurs ayant déclenché l’événement / joueurs actifs du même jour, en moyenne sur 7 jours. Par joueur : déclenchements / joueurs uniques sur 7 jours.",12,muted),Gap(14),g)));
 
   var pick=stats.FirstOrDefault(s=>s.name==eventPick);
   if(pick!=null){
@@ -228,8 +232,7 @@ public partial class Pulse {
    var count=new Metric("Event","Déclenchements par jour");count.points.AddRange(pick.daily);
    var people=new Metric("EventUsers","Joueurs par jour");people.points.AddRange(pick.people);
    v.Children.Add(Row(T(pick.name+"   ·   30 derniers jours",17,white,true),Btn("Fermer",()=>{eventPick=null;Draw();})));v.Children.Add(Gap(10));
-   int keep=days;days=30;
-   v.Children.Add(Tiles(Compact()?1:2,Chart(count),Chart(people)));days=keep;}
+   v.Children.Add(Tiles(Compact()?1:2,Chart(count,30),Chart(people,30)));}
 
   // Entonnoirs d’événements.
   v.Children.Add(Gap());
@@ -245,7 +248,7 @@ public partial class Pulse {
   fv.Children.Add(T("Nouvel entonnoir",14,white,true));fv.Children.Add(Gap(8));
   var names=stats.Select(s=>s.name).OrderBy(n=>n).ToList();
   var choice=new ComboBox{ItemsSource=names,SelectedIndex=0,MinWidth=200};
-  var funnelName=Field("");funnelName.FontSize=13;funnelName.Padding=new Thickness(10,7,10,7);funnelName.MaxLength=40;funnelName.ToolTip="Nom de l’entonnoir";
+  var funnelName=Field(funnelTitle);funnelName.TextChanged+=delegate{funnelTitle=funnelName.Text;};funnelName.FontSize=13;funnelName.Padding=new Thickness(10,7,10,7);funnelName.MaxLength=40;funnelName.ToolTip="Nom de l’entonnoir";
   fv.Children.Add(H(choice,Gap(8),Btn("Ajouter l’étape",()=>{var n=choice.SelectedItem as string;if(n!=null&&funnelDraft.Count<8&&!funnelDraft.Contains(n)){funnelDraft.Add(n);Draw();}})));
   fv.Children.Add(Gap(10));
   fv.Children.Add(T(funnelDraft.Count==0?"Choisis au moins deux événements, dans l’ordre où les joueurs les rencontrent.":String.Join("   →   ",funnelDraft),13,funnelDraft.Count==0?muted:white));
@@ -256,15 +259,17 @@ public partial class Pulse {
      if(funnelDraft.Count<2){MessageBox.Show("Ajoute au moins deux étapes.");return;}
      var title=funnelName.Text.Replace("|"," ").Trim();if(title=="")title=funnelDraft[0]+" → "+funnelDraft[funnelDraft.Count-1];
      if(desk!=null){desk.eventFunnels.Add(title+"|"+String.Join("|",funnelDraft));StoreDesk();}
-     funnelDraft.Clear();Draw();},true),Gap(6),Btn("Effacer",()=>{funnelDraft.Clear();Draw();})));}
+     funnelDraft.Clear();funnelTitle="";Draw();},true),Gap(6),Btn("Effacer",()=>{funnelDraft.Clear();funnelTitle="";Draw();})));}
   v.Children.Add(Box(fv));
 
+  return WithNative(v);}
+ StackPanel WithNative(StackPanel v){
   if(nativeEvents.Count>0){v.Children.Add(Gap());v.Children.Add(Listing("Autres événements envoyés par ton jeu   ·   7 jours",nativeEvents));}
   return v;}
 
  // Lignes pour le rapport, l’assistant et le serveur MCP.
  IEnumerable<string> EventLines(){
-  foreach(var s in EventStats().Take(15))
+  foreach(var s in eventStats.Take(15))
    yield return s.name+"   ·   "+Num(s.week)+" en 7 jours"+(s.prev>0?" ("+Change(s.week,s.prev)+")":"")+(s.reach>=0?"   ·   "+Num(s.reach," %")+" des joueurs actifs":"")+(s.drop?"   ·   chute hier":"");}
 
  void DemoEvents(){
@@ -284,6 +289,7 @@ public partial class Pulse {
    eventCounts[e.Item1]=counts;eventUsers[e.Item1]=users;
    eventWeekUsers[e.Item1]=Math.Round(users.Skip(28).Sum(p=>p.value.Value)*.58);}
   nativeEvents.Add("CoinsCollected   ·   48 210");nativeEvents.Add("LevelUp   ·   6 932");
-  eventStatus="Exemples fictifs   ·   35 derniers jours";}
+  eventStatus="Exemples fictifs   ·   35 derniers jours";
+  eventStats=EventStats();}
 
 }

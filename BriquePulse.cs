@@ -33,7 +33,9 @@ public class Metric {
 }
 public partial class Pulse : Window {
  const string bg="#131211",panel="#1B1A18",edge="#2D2A27",white="#ECE8E1",muted="#9C968D",blue="#7FA9D9",green="#7CC49A",orange="#E3A15A",red="#E5796C";
- static Brush B(string s){return (Brush)new BrushConverter().ConvertFromString(s);}
+ // Pinceaux figés et partagés : une couleur n’est analysée qu’une fois.
+ static readonly Dictionary<string,Brush> brushes=new Dictionary<string,Brush>();
+ static Brush B(string s){lock(brushes){Brush b;if(!brushes.TryGetValue(s,out b)){b=(Brush)new BrushConverter().ConvertFromString(s);b.Freeze();brushes[s]=b;}return b;}}
  static TextBlock T(string s,double n=14,string c=white,bool bold=false){
  return new TextBlock{Text=s,Foreground=B(c),FontSize=n,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap};}
  static StackPanel V(params UIElement[] es){var p=new StackPanel();foreach(var e in es)p.Children.Add(e);return p;}
@@ -47,8 +49,8 @@ public partial class Pulse : Window {
  for(int i=0;i<cols;i++)g.ColumnDefinitions.Add(new ColumnDefinition());
  for(int i=0;i<es.Length;i++){if(i%cols==0)g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});var e=es[i];e.Margin=new Thickness(6);Grid.SetRow(e,i/cols);Grid.SetColumn(e,i%cols);g.Children.Add(e);}return g;}
  static Button Btn(string label,Action act,bool on=false){
- var b=new Button{Content=T(label,13,on?"#FFF6F0":white,true),Background=B(on?accent:raised),BorderBrush=B(on?accent:edge),Padding=new Thickness(14,8,14,8),Cursor=System.Windows.Input.Cursors.Hand,Template=Flat(6,new Thickness(1))};
- var idle=b.Background;b.MouseEnter+=delegate{b.Background=B(on?"#E3734D":"#2B2926");};b.MouseLeave+=delegate{b.Background=idle;};b.Click+=delegate{act();};return b;}
+ var b=new Button{Content=T(label,13,on?onAccent:white,true),Background=B(on?accent:raised),BorderBrush=B(on?accent:edge),Padding=new Thickness(14,8,14,8),Cursor=System.Windows.Input.Cursors.Hand,Template=Flat(6,new Thickness(1))};
+ var idle=b.Background;b.MouseEnter+=delegate{b.Background=B(on?accentHover:raisedHover);};b.MouseLeave+=delegate{b.Background=idle;};b.Click+=delegate{act();};return b;}
  static void Link(string url){
  #if TEST
  if(url.StartsWith("https:"))return;
@@ -99,14 +101,13 @@ public partial class Pulse : Window {
  CancellationTokenSource session=new CancellationTokenSource();
  DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
  ScrollViewer scroll=new ScrollViewer{HorizontalContentAlignment=HorizontalAlignment.Stretch,Background=B(bg),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
- static FrameworkElement Brand(){return Logo();}
  public Pulse(){
  Title="Brique Pulse   •   Analytics Roblox";Width=1210;Height=840;MinWidth=920;MinHeight=660;WindowStartupLocation=WindowStartupLocation.CenterScreen;Background=B(bg);FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI");var layout=new DockPanel();DockPanel.SetDock(side,Dock.Right);layout.Children.Add(side);layout.Children.Add(scroll);Content=layout;
  SizeChanged+=delegate{side.Width=Math.Min(440,ActualWidth*.42);};
  PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.K&&System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control){QuickSearch();e.Handled=true;return;}if(e.Key==System.Windows.Input.Key.F11||(full&&e.Key==System.Windows.Input.Key.Escape)){Fullscreen();e.Handled=true;}};
  timer.Tick+=delegate{if(demo){ShareIfActive();RunDay();}else Refresh();};Closed+=delegate{if(flow!=null)flow.Cancel();if(tray!=null)tray.Dispose();StopSharing();timer.Stop();session.Cancel();key="";};Login();Loaded+=CheckRelease;}
  void Login(){
- inDashboard=false;ResetAnalysis();ClearDetails();ResetDesk();editing=false;shownPanel=null;shownPage=-1;
+ ResetAnalysis();ClearDetails();ResetDesk();editing=false;shownPanel=null;shownPage=-1;
  timer.Stop();session.Cancel();session=new CancellationTokenSource();key="";game=null;demo=busy=updating=false;page=selected=0;notice=warning="";last=cloud=DateTime.MinValue;
  live=new Metric("Playing","Joueurs en ligne");
  metrics=new[]{
@@ -167,12 +168,13 @@ public partial class Pulse : Window {
  static string Format(PointData p,Metric m){return p==null?"—":(p.status=="Projected"?"≈ ":"")+Num(p.value.Value,m.unit);}
  static string Day(PointData p){return p.time.ToString("dd MMM");}
  static int Lag(Metric m){return m.code=="ForwardD30Retention"?30:m.code=="ForwardD7Retention"?7:m.code=="ForwardD1Retention"?1:0;}
- List<PointData> Range(Metric m){
+ // span : nombre de jours affichés (0 = période choisie avec les boutons 7 j / 30 j).
+ List<PointData> Range(Metric m,int span=0){
  if(m==live)return m.points;
  var until=DateTime.UtcNow.Date.AddDays(-Lag(m));
- return m.points.Where(p=>p.time>=until.AddDays(-days)&&p.time<until).ToList();}
- FrameworkElement Plot(Metric m,bool small=false){
- var pts=Range(m);var canvas=new Canvas{Height=small?45:196,Background=Brushes.Transparent,ClipToBounds=true};
+ return m.points.Where(p=>p.time>=until.AddDays(-(span>0?span:days))&&p.time<until).ToList();}
+ FrameworkElement Plot(Metric m,bool small=false,int shown=0){
+ var pts=Range(m,shown);var canvas=new Canvas{Height=small?45:196,Background=Brushes.Transparent,ClipToBounds=true};
  if(IsVisible&&!small&&SystemParameters.ClientAreaAnimation)canvas.BeginAnimation(OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(0,1,TimeSpan.FromMilliseconds(280)));
  if(pts.Count==0)return T(m.err??"Aucune mesure disponible sur cette période.",13,muted);
  canvas.SizeChanged+=delegate{
@@ -204,9 +206,9 @@ public partial class Pulse : Window {
  var box=Box(V(Caption(m.label),Gap(8),Row(Big(Format(p,m),26),delta),Gap(10),Plot(m,true),Gap(8),T(p==null?"—":Day(p)+"  ·  UTC",11,muted)),17);
  if(idx==selected)box.BorderBrush=B(accent);
  box.Cursor=System.Windows.Input.Cursors.Hand;box.MouseLeftButtonUp+=delegate{selected=idx;Draw();scroll.ScrollToTop();};return box;}
- FrameworkElement Chart(Metric m){
- var p=Range(m).LastOrDefault();
- return Box(V(Row(T(m.label,16,white,true),p==null?(UIElement)Gap(1):H(Big(Format(p,m),20),T("    "+p.time.ToString(m==live?"HH:mm:ss":"dd MMM")+" UTC",12,muted))),Gap(16),Plot(m),Gap(9),T(m==live?(key==""?"Relevés de cette session  ·  60 dernières minutes":"Open Cloud  ·  maximum par minute sur la dernière heure"):Lag(m)>0?"Date de première visite  ·  cohortes ayant atteint J"+Lag(m)+" en UTC":"Derniers jours UTC terminés  ·  survole la courbe pour lire les valeurs",12,muted)),21);}
+ FrameworkElement Chart(Metric m,int span=0){
+ var p=Range(m,span).LastOrDefault();
+ return Box(V(Row(T(m.label,16,white,true),p==null?(UIElement)Gap(1):H(Big(Format(p,m),20),T("    "+p.time.ToString(m==live?"HH:mm:ss":"dd MMM")+" UTC",12,muted))),Gap(16),Plot(m,false,span),Gap(9),T(m==live?(key==""?"Relevés de cette session  ·  60 dernières minutes":"Open Cloud  ·  maximum par minute sur la dernière heure"):Lag(m)>0?"Date de première visite  ·  cohortes ayant atteint J"+Lag(m)+" en UTC":"Derniers jours UTC terminés  ·  survole la courbe pour lire les valeurs",12,muted)),21);}
  static string Label(Series s){var d=s.breakdowns.FirstOrDefault();return d==null?"":d.displayValue??d.value;}
  FrameworkElement Ranking(Metric m){
  var rows=m.groups.SelectMany(s=>s.dataPoints.Select(p=>new{p,s})).Where(x=>x.p.time>=DateTime.UtcNow.Date.AddDays(-days)).ToList();
@@ -232,13 +234,13 @@ public partial class Pulse : Window {
  return Box(v);}
  void RefreshScreen(){
  if(page==15||(page==12&&editing))return;
- if(page==8||page==13||page==14||page==16||EventsBusy())return;
+ if(page==8||page==13||page==14||page==16||Typing())return;
  Draw();}
  void Draw(){
- Enter();inDashboard=true;
+ Enter();
  var main=V(Row(channel==null?(UIElement)Caption("Brique Pulse   ·   "+version):Pill("Serveur MCP actif",green),H(Btn("Assistant",OpenAssistant,true),Gap(6),ExportButton(),Gap(6),Btn("Changer de jeu",Login))),Gap(18));
  main.MaxWidth=1350;main.Margin=new Thickness(18,18,18,30);
- var title=T(game==null?"Univers "+id:game.name,26,white,true);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
+ var title=T(GameName(),26,white,true);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
  main.Children.Add(Row(title,Pill(demo?"Démo · données fictives":key==""?"Suivi public":"Statistiques privées",demo?orange:green)));
  main.Children.Add(Gap(6));main.Children.Add(T(demo?"Aperçu hors connexion":(last==DateTime.MinValue?"Synchronisation…":"Dernière vérification à "+last.ToLocalTime().ToString("HH:mm:ss"))+"   ·   actualisation 30 s   "+notice,13,muted));
  if(storageProblem!="")main.Children.Add(T(storageProblem,13,red));
@@ -475,6 +477,10 @@ public partial class Pulse : Window {
  var checkLogin=run("login status",null);}
 
  #if TEST
+ static void Lay(FrameworkElement root,int w,int h){root.Measure(new Size(w,h));root.Arrange(new Rect(0,0,w,h));root.UpdateLayout();}
+ static void Shot(FrameworkElement root,int w,int h,string file){
+ Lay(root,w,h);var bitmap=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);bitmap.Render(root);
+ var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));using(var f=File.Create(file))png.Save(f);}
  static IEnumerable<FrameworkElement> Elements(DependencyObject parent){
  foreach(var item in LogicalTreeHelper.GetChildren(parent).OfType<FrameworkElement>()){
  yield return item;
@@ -498,12 +504,10 @@ public partial class Pulse : Window {
  for(int i=-1;i<18;i++){
  if(i==0){win.demo=true;win.Sample();win.DemoFunnels();}
  if(i>=0){win.page=i;win.selected=i==5?9:Math.Max(0,(i-1)*3);win.Draw();}
- var root=win.scroll;root.Measure(new Size(1080,810));root.Arrange(new Rect(0,0,1080,810));root.UpdateLayout();
+ var root=win.scroll;Lay(root,1080,810);
  app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
- var bitmap=new RenderTargetBitmap(1080,810,96,96,PixelFormats.Pbgra32);
- root.Measure(new Size(1080,810));root.Arrange(new Rect(0,0,1080,810));root.UpdateLayout();
- if(((FrameworkElement)root.Content).ActualWidth<500)throw new Exception("Layout "+i);bitmap.Render(root);
- var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bitmap));using(var f=File.Create("work/page"+i+".png"))enc.Save(f);}
+ Lay(root,1080,810);if(((FrameworkElement)root.Content).ActualWidth<500)throw new Exception("Layout "+i);
+ Shot(root,1080,810,"work/page"+i+".png");}
  if(!Newer("v3.1.1")||Newer("v3.1.0")||!ValidDigest(new byte[0],"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")||ValidDigest(new byte[1],"sha256:wrong"))throw new Exception("update");
  if(Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")!="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")throw new Exception("PKCE");
  var steady=Enumerable.Range(0,40).Select(n=>new Tick{stamp=DateTime.UtcNow.AddMinutes(n-40),value=300}).ToList();
@@ -513,8 +517,8 @@ public partial class Pulse : Window {
  if(!Verdict(420,1160,516,1200).StartsWith("Écart probablement réel")||!Verdict(10,100,12,100).StartsWith("Pas encore concluant")||Math.Abs(Phi(1.96)-.975)>.001)throw new Exception("A/B");
  var jump=new List<PointData>();for(int d=7;d>=1;d--)jump.Add(new PointData{time=DateTime.UtcNow.Date.AddDays(-d),value=d==1?40:3});
  if(ErrorJump("Sync",jump)==null||ErrorJump("Sync",jump.Take(6).ToList())!=null)throw new Exception("errors");
- if(!win.ZoneRisks().Any()||!win.ComparePeriods(win.periodA,win.periodB,7).Any()||win.PeakGrid()[5,18]==null||win.TrialVerdict()==null)throw new Exception("features");
- var evs=win.EventStats();bool calm;
+ if(!win.ZoneRisks().Any()||!win.CompareRows(win.periodA,win.periodB,7).Any()||win.PeakGrid()[5,18]==null||win.TrialVerdict()==null)throw new Exception("features");
+ var evs=win.eventStats;bool calm;
  if(evs.Count!=8||!evs.Any(s=>s.drop&&s.name=="QuestCompleted")||evs.Count(s=>s.drop)!=1||evs.Any(s=>s.reach<0||s.reach>1||s.perPlayer<1)||win.EventFunnel("T|TutorialDone|FirstMission").steps.Count!=2||!win.EventLines().Any())throw new Exception("events");
  if(EventShift("Calme",Enumerable.Range(0,10).Select(d=>new PointData{time=DateTime.UtcNow.Date.AddDays(d-10),value=100}).ToList(),out calm)!=null||calm)throw new Exception("event shift");
  if(win.Offers().Count()!=3||!win.Offers().First().Contains("StarterPack"))throw new Exception("offers");
@@ -531,9 +535,9 @@ public partial class Pulse : Window {
  if(persisted==null||persisted.history.Count!=win.desk.history.Count||persisted.boards.Count<1)throw new Exception("SQLite");
  win.page=17;win.eventPick="QuestCompleted";win.Draw();
  for(int part=1;part<=3;part++){
- var root=win.scroll;root.Measure(new Size(1080,810));root.Arrange(new Rect(0,0,1080,810));root.UpdateLayout();
- var inner=Elements(root).OfType<ScrollViewer>().Where(x=>x!=root).OrderByDescending(x=>x.ExtentHeight).First();inner.ScrollToVerticalOffset(part*700);root.UpdateLayout();app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
- var shot=new RenderTargetBitmap(1080,810,96,96,PixelFormats.Pbgra32);shot.Render(root);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(shot));using(var f=File.Create("work/page17-"+part+".png"))png.Save(f);}
+ var root=win.scroll;Lay(root,1080,810);
+ win.shownPanel.ScrollToVerticalOffset(part*700);root.UpdateLayout();app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+ Shot(root,1080,810,"work/page17-"+part+".png");}
  win.ClickLabel("Ajouter l’étape");if(win.funnelDraft.Count!=1)throw new Exception("event funnel draft");win.funnelDraft.Clear();
  win.page=12;win.Draw();win.ClickLabel("Personnaliser");win.ClickLabel("+ Vue");win.ClickLabel("Terminer");
  if(win.desk.boards.Count<2)throw new Exception("views");
@@ -543,11 +547,7 @@ public partial class Pulse : Window {
  if(win.Snapshot().Contains(win.key)||!win.Snapshot().Contains("531 joueurs"))throw new Exception("snapshot");
  win.Login();
  win.ClickLabel("Connecter mon compte");
- var guideRoot=win.scroll;
- guideRoot.Measure(new Size(450,610));guideRoot.Arrange(new Rect(0,0,450,610));guideRoot.UpdateLayout();
- var guideShot=new RenderTargetBitmap(450,610,96,96,PixelFormats.Pbgra32);
- guideShot.Render(guideRoot);var guidePng=new PngBitmapEncoder();guidePng.Frames.Add(BitmapFrame.Create(guideShot));
- using(var f=File.Create("work/pageGuide.png"))guidePng.Save(f);
+ Shot(win.scroll,450,610,"work/pageGuide.png");
  win.ClickLabel("C’est créé");
  win.ClickLabel("Continuer");
  var field=Elements(win.scroll).OfType<TextBox>().First();

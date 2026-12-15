@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,24 +12,37 @@ public partial class Pulse {
 
  const string accent="#D9623B",raised="#24221F",rail="#171614";
  static readonly FontFamily Digits=new FontFamily("Bahnschrift, Segoe UI");
- static Color C(string s){return (Color)ColorConverter.ConvertFromString(s);}
+ static readonly Dictionary<string,Color> colors=new Dictionary<string,Color>();
+ static Color C(string s){lock(colors){Color c;if(!colors.TryGetValue(s,out c)){c=(Color)ColorConverter.ConvertFromString(s);colors[s]=c;}return c;}}
+ const string hover="#1F1D1B",raisedHover="#2B2926",accentHover="#E3734D",onAccent="#FFF6F0";
+
+ // Tableau à colonnes proportionnelles : Table(2,1,1) puis Put(g,AddRow(g),colonne,élément).
+ static Grid Table(params double[] widths){var g=new Grid();foreach(var w in widths)g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(w,GridUnitType.Star)});return g;}
+ static int AddRow(Grid g){g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});return g.RowDefinitions.Count-1;}
+ static void Put(Grid g,int row,int col,UIElement e,int span=1){Grid.SetRow(e,row);Grid.SetColumn(e,col);if(span>1)Grid.SetColumnSpan(e,span);g.Children.Add(e);}
+ // Saisie en cours (champ texte, mot de passe, liste ouverte) : l’actualisation automatique attend pour ne pas l’effacer.
+ bool Typing(){
+  if(shownPanel==null||!shownPanel.IsKeyboardFocusWithin)return false;
+  var f=System.Windows.Input.Keyboard.FocusedElement;
+  return f is System.Windows.Controls.Primitives.TextBoxBase||f is PasswordBox||f is ComboBoxItem||(f is ComboBox&&((ComboBox)f).IsDropDownOpen);}
+ static readonly CultureInfo fr=CultureInfo.GetCultureInfo("fr-FR");
+ string GameName(){return game!=null&&!String.IsNullOrEmpty(game.name)?game.name:"Univers "+id;}
 
  // Chiffres : police tabulaire pour que les valeurs ne « dansent » pas à chaque actualisation.
  static TextBlock Big(string s,double n=28,string c=white){
   var t=T(s,n,c,true);t.FontFamily=Digits;Typography.SetNumeralAlignment(t,FontNumeralAlignment.Tabular);return t;}
- static TextBlock Caption(string s){return T(s.ToUpper(CultureInfo.GetCultureInfo("fr-FR")),11,muted,true);}
+ static TextBlock Caption(string s){return T(s.ToUpper(fr),11,muted,true);}
  static Border Pill(string text,string color){
   return new Border{Child=T(text,12,color,true),Background=new SolidColorBrush(C(color)){Opacity=.14},CornerRadius=new CornerRadius(10),
    Padding=new Thickness(9,3,9,3),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};}
 
  // Logo : trois briques en appareil.
- static FrameworkElement Logo(bool withText=true){
+ static FrameworkElement Logo(){
   var c=new Canvas{Width=22,Height=17,VerticalAlignment=VerticalAlignment.Center};
   Action<double,double,double> brick=(x,y,w)=>{
    var r=new System.Windows.Shapes.Rectangle{Width=w,Height=7,RadiusX=1.5,RadiusY=1.5,Fill=B(accent)};
    Canvas.SetLeft(r,x);Canvas.SetTop(r,y);c.Children.Add(r);};
   brick(0,9.5,10);brick(12,9.5,10);brick(5,.5,12);
-  if(!withText)return c;
   return H(c,Gap(10),T("Brique",17,white,true),T(" Pulse",17,muted));}
 
  const string IconHome="M3,9.5 L10,3.5 L17,9.5 M5,8 L5,16.5 L15,16.5 L15,8";
@@ -69,7 +83,7 @@ public partial class Pulse {
   var idle=active?B(raised):Brushes.Transparent;
   var b=new Button{Content=content,Background=idle,BorderBrush=Brushes.Transparent,Padding=slim?new Thickness(8,7,8,7):new Thickness(10,7,10,7),
    HorizontalContentAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand,ToolTip=label,Template=Flat(7,new Thickness(0))};
-  b.MouseEnter+=delegate{if(!active)b.Background=B("#1F1D1B");};
+  b.MouseEnter+=delegate{if(!active)b.Background=B(hover);};
   b.MouseLeave+=delegate{b.Background=idle;};
   b.Click+=delegate{act();};
   return b;}
@@ -89,8 +103,8 @@ public partial class Pulse {
  // Contrôles natifs (listes déroulantes, barres de défilement, dates) : sans ce thème, Windows les dessine en gris clair.
  static ResourceDictionary Skin(){
   const string x=@"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:p='clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework'>
- <SolidColorBrush x:Key='bpPanel' Color='#1B1A18'/><SolidColorBrush x:Key='bpEdge' Color='#2D2A27'/><SolidColorBrush x:Key='bpRaised' Color='#24221F'/>
- <SolidColorBrush x:Key='bpText' Color='#ECE8E1'/><SolidColorBrush x:Key='bpMuted' Color='#9C968D'/><SolidColorBrush x:Key='bpAccent' Color='#D9623B'/>
+ <SolidColorBrush x:Key='bpPanel' Color='{panel}'/><SolidColorBrush x:Key='bpEdge' Color='{edge}'/><SolidColorBrush x:Key='bpRaised' Color='{raised}'/><SolidColorBrush x:Key='bpBg' Color='{bg}'/>
+ <SolidColorBrush x:Key='bpText' Color='{white}'/><SolidColorBrush x:Key='bpMuted' Color='{muted}'/><SolidColorBrush x:Key='bpAccent' Color='{accent}'/>
  <ControlTemplate x:Key='bpToggle' TargetType='ToggleButton'>
   <Border x:Name='b' Background='{StaticResource bpRaised}' BorderBrush='{StaticResource bpEdge}' BorderThickness='1' CornerRadius='6'>
    <Path HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,11,0' Data='M0,0 L4,4 L8,0' Stroke='{StaticResource bpMuted}' StrokeThickness='1.5' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
@@ -149,10 +163,17 @@ public partial class Pulse {
    <Border Background='Transparent' Padding='4,2,4,2'><ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center'/></Border>
   </ControlTemplate></Setter.Value></Setter>
  </Style>
+ <Style TargetType='TextBox'>
+  <Setter Property='Background' Value='{StaticResource bpBg}'/><Setter Property='Foreground' Value='{StaticResource bpText}'/><Setter Property='BorderBrush' Value='{StaticResource bpEdge}'/><Setter Property='CaretBrush' Value='{StaticResource bpAccent}'/>
+ </Style>
+ <Style TargetType='PasswordBox'>
+  <Setter Property='Background' Value='{StaticResource bpBg}'/><Setter Property='Foreground' Value='{StaticResource bpText}'/><Setter Property='BorderBrush' Value='{StaticResource bpEdge}'/><Setter Property='CaretBrush' Value='{StaticResource bpAccent}'/><Setter Property='Padding' Value='10'/>
+ </Style>
  <Style TargetType='ToolTip'>
   <Setter Property='Background' Value='{StaticResource bpPanel}'/><Setter Property='Foreground' Value='{StaticResource bpText}'/><Setter Property='BorderBrush' Value='{StaticResource bpEdge}'/><Setter Property='Padding' Value='8,5,8,5'/>
  </Style>
 </ResourceDictionary>";
-  return (ResourceDictionary)System.Windows.Markup.XamlReader.Parse(x);}
+  var xaml=x.Replace("{panel}",panel).Replace("{edge}",edge).Replace("{raised}",raised).Replace("{bg}",bg).Replace("{white}",white).Replace("{muted}",muted).Replace("{accent}",accent);
+  return (ResourceDictionary)System.Windows.Markup.XamlReader.Parse(xaml);}
 
 }

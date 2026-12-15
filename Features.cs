@@ -18,7 +18,7 @@ public partial class Pulse {
  string CellTip(int x,int z){
   var cell=x+"_"+z;double seen=Count("BPZone",cell),left=Count("BPExit",cell);
   var tip="Case X "+x+" / Z "+z+"\n"+Num(seen)+" relevés de présence   ·   "+Num(left)+" départs";
-  if(seen>0)tip+="\nRatio départs / présence : "+(left/seen).ToString("0.00",CultureInfo.GetCultureInfo("fr-FR"));
+  if(seen>0)tip+="\nRatio départs / présence : "+(left/seen).ToString("0.00",fr);
   return tip;}
 
  // Cases où l’on quitte le plus le jeu par rapport à la présence. Les cases peu fréquentées sont écartées :
@@ -29,7 +29,7 @@ public partial class Pulse {
   double floor=Math.Max(20,.05*zone.Values.Max());
   foreach(var c in zone.Where(p=>p.Value>=floor).Select(p=>new{cell=p.Key,seen=p.Value,rate=Count("BPExit",p.Key)/p.Value}).Where(c=>c.rate>0).OrderByDescending(c=>c.rate).Take(5)){
    var xz=c.cell.Split('_');
-   yield return "Case X "+xz[0]+" / Z "+xz[1]+"     ratio "+c.rate.ToString("0.00",CultureInfo.GetCultureInfo("fr-FR"))+"     "+Num(Count("BPExit",c.cell))+" départs pour "+Num(c.seen)+" relevés de présence";}}
+   yield return "Case X "+xz[0]+" / Z "+xz[1]+"     ratio "+c.rate.ToString("0.00",fr)+"     "+Num(Count("BPExit",c.cell))+" départs pour "+Num(c.seen)+" relevés de présence";}}
 
  // ───── Erreurs : hausse brutale d’un code ─────
 
@@ -47,13 +47,11 @@ public partial class Pulse {
 
  async Task LoadErrorTrends(CancellationToken ct){
   try{
-   var end=DateTime.UtcNow.Date;
-   var res=await FunnelCall<Op>("metrics",new{metric="CustomEventCount",granularity="OneDay",breakdown=new[]{"CustomField1"},filter=new[]{new{dimension="CustomEventName",values=new[]{"BPError"},operation="In"}},startTime=Stamp(end.AddDays(-8)),endTime=Stamp(end)},ct);
+   var daily=Daily(await FunnelCall<Op>("metrics",EventQuery("BPError","CustomEventCount","OneDay",8),ct));
    ct.ThrowIfCancellationRequested();
    errorTrends.Clear();
-   foreach(var s in res.response.values??new Series[0]){
-    if(s.breakdowns==null||s.breakdowns.Length==0)continue;
-    var line=ErrorJump(Label(s),(s.dataPoints??new PointData[0]).Where(p=>p.status!="NotStatisticallySignificant").Select(p=>new PointData{time=p.time.ToUniversalTime(),value=p.value}).ToList());
+   foreach(var pair in daily){
+    var line=ErrorJump(pair.Key,pair.Value);
     if(line==null)continue;
     errorTrends.Add(line);
     if(errorAlerted.Add(line))Alert("Hausse d’erreurs",line);}
@@ -73,7 +71,7 @@ public partial class Pulse {
   var today=DateTime.Now.ToString("yyyy-MM-dd");
   if(Recall<string>(mark)==today)return;
   try{Keep(mark,today);}catch{return;}
-  var name=game!=null&&!String.IsNullOrEmpty(game.name)?game.name:"Univers "+id;
+  var name=GameName();
   var sending=PostDiscord(hook,"**Résumé du jour** · "+name+"\n"+LocalReport());
   #endif
  }
@@ -84,8 +82,6 @@ public partial class Pulse {
  int periodLen=7;
 
  // Moyennes quotidiennes archivées sur ce PC (365 jours) ; une période doit être couverte à 70 % au moins.
- IEnumerable<string> ComparePeriods(DateTime a,DateTime b,int len){
-  foreach(var r in CompareRows(a,b,len))yield return r.Item1+"     "+r.Item2+"   →   "+r.Item3+"     "+r.Item4;}
  // Ligne de comparaison : indicateur, moyenne A, moyenne B, écart, sens (1 mieux, -1 moins bien, 0 stable).
  IEnumerable<Tuple<string,string,string,string,int>> CompareRows(DateTime a,DateTime b,int len){
   for(int k=0;k<12;k++){
@@ -97,7 +93,7 @@ public partial class Pulse {
    if(left.Count<Math.Ceiling(len*.7)||right.Count<Math.Ceiling(len*.7))continue;
    double x=left.Average(),y=right.Average();
    if(m.unit!=" %"&&Math.Max(x,y)>=100){x=Math.Round(x);y=Math.Round(y);}
-   var delta=m.unit==" %"?((y-x)*100).ToString("+0.0;-0.0;0.0",CultureInfo.GetCultureInfo("fr-FR"))+" pts":x>0?(y>=x?"+":"")+Num(y/x-1," %"):"";
+   var delta=m.unit==" %"?((y-x)*100).ToString("+0.0;-0.0;0.0",fr)+" pts":x>0?(y>=x?"+":"")+Num(y/x-1," %"):"";
    double change=m.unit==" %"?(y-x)*100:x>0?(y/x-1)*100:0;int sense=Math.Abs(change)<.5?0:(change>0)==(m.code!="ClientCrashCount")?1:-1;
    yield return Tuple.Create(m.label,Num(x,m.unit),Num(y,m.unit),delta,sense);}}
 
@@ -114,21 +110,17 @@ public partial class Pulse {
   var rows=CompareRows(periodA,periodB,periodLen).ToList();
   if(rows.Count==0)v.Children.Add(Listing(title,new string[0],"Pas assez de jours archivés sur l’une des deux périodes. L’historique se remplit à chaque ouverture de Brique Pulse."));
   else{
-   var g=new Grid();
-   foreach(var w in new[]{2.2,1,1,1})g.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(w,GridUnitType.Star)});
-   Action<int,int,UIElement> put=(r,c,e)=>{Grid.SetRow(e,r);Grid.SetColumn(e,c);g.Children.Add(e);};
-   g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+   var g=Table(2.2,1,1,1);
    var heads=new[]{"Indicateur","Période A","Période B","Écart"};
-   for(int c=0;c<4;c++){var h=Caption(heads[c]);h.Margin=new Thickness(0,0,0,10);if(c>0)h.HorizontalAlignment=HorizontalAlignment.Right;put(0,c,h);}
-   int i=1;
+   int top=AddRow(g);
+   for(int c=0;c<4;c++){var h=Caption(heads[c]);h.Margin=new Thickness(0,0,0,10);if(c>0)h.HorizontalAlignment=HorizontalAlignment.Right;Put(g,top,c,h);}
    foreach(var r in rows){
-    g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-    var line=new Border{BorderBrush=B(edge),BorderThickness=new Thickness(0,1,0,0)};Grid.SetColumnSpan(line,4);put(i,0,line);
-    var name=T(r.Item1,14,white);name.Margin=new Thickness(0,11,0,11);name.VerticalAlignment=VerticalAlignment.Center;put(i,0,name);
-    var left=Big(r.Item2,15,muted);left.FontWeight=FontWeights.Normal;left.HorizontalAlignment=HorizontalAlignment.Right;left.VerticalAlignment=VerticalAlignment.Center;put(i,1,left);
-    var right=Big(r.Item3,15,white);right.HorizontalAlignment=HorizontalAlignment.Right;right.VerticalAlignment=VerticalAlignment.Center;put(i,2,right);
-    if(r.Item4!="")put(i,3,Pill(r.Item4,r.Item5>0?green:r.Item5<0?red:muted));
-    i++;}
+    int i=AddRow(g);
+    Put(g,i,0,new Border{BorderBrush=B(edge),BorderThickness=new Thickness(0,1,0,0)},4);
+    var name=T(r.Item1,14,white);name.Margin=new Thickness(0,11,0,11);name.VerticalAlignment=VerticalAlignment.Center;Put(g,i,0,name);
+    var left=Big(r.Item2,15,muted);left.FontWeight=FontWeights.Normal;left.HorizontalAlignment=HorizontalAlignment.Right;left.VerticalAlignment=VerticalAlignment.Center;Put(g,i,1,left);
+    var right=Big(r.Item3,15,white);right.HorizontalAlignment=HorizontalAlignment.Right;right.VerticalAlignment=VerticalAlignment.Center;Put(g,i,2,right);
+    if(r.Item4!="")Put(g,i,3,Pill(r.Item4,r.Item5>0?green:r.Item5<0?red:muted));}
    v.Children.Add(Box(V(T(title,15,white,true),Gap(14),g)));}
   v.Children.Add(Gap(6));v.Children.Add(T("Une différence entre deux périodes peut venir des vacances, d’un événement Roblox ou d’une mise à jour : vérifie le contexte avant de conclure.",12,muted));
   return v;}
@@ -138,10 +130,11 @@ public partial class Pulse {
  static readonly string[] DayNames={"lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"};
  string hourMark="";
 
+ const string HourSlot="yyyy-MM-dd'T'HH";
  // Moyenne des joueurs en ligne par heure locale, relevée tant que l’application est ouverte.
  void RecordHour(double online){
   if(desk==null||demo)return;
-  var slot=DateTime.Now.ToString("yyyy-MM-dd'T'HH",CultureInfo.InvariantCulture);
+  var slot=DateTime.Now.ToString(HourSlot,CultureInfo.InvariantCulture);
   double avg;int n;
   desk.hourly.TryGetValue(slot,out avg);desk.hourlyN.TryGetValue(slot,out n);
   desk.hourly[slot]=(avg*n+online)/(n+1);desk.hourlyN[slot]=n+1;
@@ -157,7 +150,7 @@ public partial class Pulse {
   foreach(var pair in desk.hourly){
    if(String.CompareOrdinal(pair.Key,limit)<0)continue;
    DateTime at;
-   if(!DateTime.TryParseExact(pair.Key,"yyyy-MM-dd'T'HH",CultureInfo.InvariantCulture,DateTimeStyles.None,out at))continue;
+   if(!DateTime.TryParseExact(pair.Key,HourSlot,CultureInfo.InvariantCulture,DateTimeStyles.None,out at))continue;
    int d=((int)at.DayOfWeek+6)%7;sums[d,at.Hour]+=pair.Value;counts[d,at.Hour]++;}
   var grid=new double?[7,24];
   for(int d=0;d<7;d++)for(int h=0;h<24;h++)if(counts[d,h]>0)grid[d,h]=sums[d,h]/counts[d,h];
@@ -188,7 +181,7 @@ public partial class Pulse {
    var at=start.AddHours(i);if(at>DateTime.Now)break;
    double weekend=at.DayOfWeek==DayOfWeek.Saturday||at.DayOfWeek==DayOfWeek.Sunday?1.45:1;
    double curve=Math.Max(.08,Math.Sin(Math.PI*Math.Max(0,at.Hour-6)/18.0));
-   var slot=at.ToString("yyyy-MM-dd'T'HH",CultureInfo.InvariantCulture);
+   var slot=at.ToString(HourSlot,CultureInfo.InvariantCulture);
    desk.hourly[slot]=Math.Round(360*curve*weekend);desk.hourlyN[slot]=1;}}
 
  // ───── Tests A/B : la différence est-elle fiable ? ─────
@@ -205,8 +198,8 @@ public partial class Pulse {
   double se=Math.Sqrt(pool*(1-pool)*(1/na+1/nb));
   if(se==0)return "Les deux variantes donnent exactement le même résultat.";
   double z=(pb-pa)/se,p=2*(1-Phi(Math.Abs(z)));
-  var gap=((pb-pa)*100).ToString("+0.0;-0.0;0.0",CultureInfo.GetCultureInfo("fr-FR"))+" pts";
-  var ps=p<.001?"< 0,001":"= "+p.ToString("0.000",CultureInfo.GetCultureInfo("fr-FR"));
+  var gap=((pb-pa)*100).ToString("+0.0;-0.0;0.0",fr)+" pts";
+  var ps=p<.001?"< 0,001":"= "+p.ToString("0.000",fr);
   if(p<.05)return "Écart probablement réel : la variante "+(pb>pa?"B":"A")+" fait mieux ("+gap+" pour B, p "+ps+", confiance 95 %).";
   double diff=Math.Abs(pb-pa);
   if(diff<.0001)return "Aucun écart mesurable entre A et B pour l’instant (p "+ps+").";
@@ -222,10 +215,9 @@ public partial class Pulse {
 
  // ───── Recherche rapide (Ctrl+K) ─────
 
- bool inDashboard;
 
  void QuickSearch(){
-  if(!inDashboard)return;
+  if(shownPanel==null)return;
   var actions=new List<Tuple<string,Action>>();
   foreach(var group in Sections())foreach(var p in group.Item3.Where(Available)){var k=p;actions.Add(Tuple.Create(group.Item1+"  ›  "+PageNames[k],(Action)(()=>Open(k))));}
   actions.Add(Tuple.Create("Exporter le rapport",(Action)ExportReport));
@@ -238,7 +230,7 @@ public partial class Pulse {
   var box=Field("");box.FontSize=16;
   var list=new ListBox{Background=B(panel),Foreground=B(white),BorderBrush=B(edge),Margin=new Thickness(0,10,0,0),FontSize=14,Height=300};
   Action fill=()=>{
-   var cmp=CultureInfo.GetCultureInfo("fr-FR").CompareInfo;
+   var cmp=fr.CompareInfo;
    list.ItemsSource=actions.Where(a=>box.Text.Trim()==""||cmp.IndexOf(a.Item1,box.Text.Trim(),CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace)>=0).Select(a=>a.Item1).ToList();
    if(list.Items.Count>0)list.SelectedIndex=0;};
   Action run=()=>{var label=list.SelectedItem as string;if(label==null)return;win.Close();actions.First(a=>a.Item1==label).Item2();};
@@ -258,7 +250,7 @@ public partial class Pulse {
 
  void WeeklyReport(){
   #if !TEST
-  if(demo||!PrivateGame()||metrics[0].points.Count==0)return;
+  if(demo||!PrivateGame()||Dau.points.Count==0)return;
   var folder=Recall<string>("report-folder");
   if(String.IsNullOrEmpty(folder)||!Directory.Exists(folder))return;
   var mark="report-week-"+id;var last=Recall<string>(mark);DateTime previous;

@@ -39,8 +39,8 @@ row("TextLabel","Univers "..game.GameId.."  /  Place "..game.PlaceId.."  /  Vers
 row("TextLabel","Nom du tunnel et étapes dans l’ordre, séparées par une virgule. Utilise des libellés fixes, sans donnée personnelle.",66)
 local funnel = row("TextBox","Tutorial",34)
 local labels = row("TextBox","Start,FirstTask,Complete",42)
-row("TextLabel","Événements personnalisés et codes d’erreur autorisés",44)
-local events = row("TextBox","FirstMission,SyncFailed",38)
+row("TextLabel","Événements, codes d’erreur et produits autorisés (offres et achats)",44)
+local events = row("TextBox","FirstMission,SyncFailed,StarterPack",38)
 row("TextLabel","Le module mesure les zones, les départs et la version. Les autres événements nécessitent des appels depuis tes scripts serveur.",70)
 local install = row("TextButton","Ajouter les scripts serveur",42)
 local status = row("TextLabel","Aucun changement avant validation. Publication manuelle uniquement.",65)
@@ -53,7 +53,7 @@ local Analytics = game:GetService("AnalyticsService")
 local Http = game:GetService("HttpService")
 local Config = game:GetService("ConfigService")
 local field = Enum.AnalyticsCustomFieldKeys.CustomField01.Name
-local sessions, zones, arms, done = {}, {}, {}, {}
+local sessions, zones, arms, done, offers = {}, {}, {}, {}, {}
 local Pulse = {}
 local function log(player,name,label)
     local ok = pcall(function()
@@ -86,6 +86,18 @@ end
 function Pulse.Error(player,code)
     if allowed[code] then log(player,"BPError",code) end
 end
+-- Offre affichée au joueur (une fois par session et par produit), puis achat confirmé.
+-- Appelle Purchase uniquement après la validation de l’achat par Roblox (ProcessReceipt ou fin d’achat réussie).
+function Pulse.Offer(player,code)
+    if not allowed[code] then return end
+    offers[player] = offers[player] or {}
+    if offers[player][code] then return end
+    offers[player][code] = true
+    log(player,"BPOffer",code)
+end
+function Pulse.Purchase(player,code)
+    if allowed[code] then log(player,"BPPurchase",code) end
+end
 function Pulse.Variant(player)
     if arms[player] then return arms[player] end
     local ok,value = pcall(function()
@@ -112,7 +124,7 @@ for _,player in ipairs(Players:GetPlayers()) do joined(player) end
 Players.PlayerRemoving:Connect(function(player)
     local last = zone(player)
     if last then log(player,"BPExit",last) end
-    sessions[player], zones[player], arms[player], done[player] = nil,nil,nil,nil
+    sessions[player], zones[player], arms[player], done[player], offers[player] = nil,nil,nil,nil,nil
 end)
 task.spawn(function()
     while task.wait(60) do
@@ -148,7 +160,7 @@ local function add()
     local body = table.concat(parts,"\n")..source
     if preview ~= body then
         preview = body
-        status.Text = "Vérifie les doublons dans ton jeu. Ajout de BriquePulse et BriqueStart dans ServerScriptService, avec 7 noms d’événements possibles."
+        status.Text = "Vérifie les doublons dans ton jeu. Ajout de BriquePulse et BriqueStart dans ServerScriptService, avec 9 noms d’événements possibles."
         install.Text = "Confirmer l’ajout au jeu ouvert"
         return
     end
@@ -165,7 +177,7 @@ local function add()
     boot.Parent = server
     history:FinishRecording(rec,Enum.FinishRecordingOperation.Commit)
     status.Text = "Scripts ajoutés. Relie les étapes aux actions du joueur avant de publier."
-    example.Text = 'local Pulse = require(game.ServerScriptService.BriquePulse)\nPulse.Step(player, 1)\nPulse.Event(player, "'..codes[1]..'")\nlocal arm = Pulse.Variant(player)\nPulse.Success(player)'
+    example.Text = 'local Pulse = require(game.ServerScriptService.BriquePulse)\nPulse.Step(player, 1)\nPulse.Event(player, "'..codes[1]..'")\nPulse.Offer(player, "'..codes[#codes]..'")\nPulse.Purchase(player, "'..codes[#codes]..'")\nlocal arm = Pulse.Variant(player)\nPulse.Success(player)'
     install.Text = "Installation terminée"
 end
 install.Activated:Connect(function()

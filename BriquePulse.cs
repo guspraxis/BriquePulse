@@ -265,6 +265,7 @@ public partial class Pulse : Window {
  main.Children.Add(Chart(metrics[selected]));main.Children.Add(Gap());int start=page==5?9:(page-1)*3;
  main.Children.Add(Tiles(Compact()?1:3,Enumerable.Range(start,3).Select(i=>Card(metrics[i],i)).ToArray()));main.Children.Add(Gap());
  if(page==2)main.Children.Add(Cohorts());
+ if(page==3)main.Children.Add(OfferPanel());
  if(page==5&&days==30)main.Children.Add(T("Performances limitées aux 27 derniers jours complets.",13,muted));}
  Shell(main);}
  void Export(){
@@ -496,6 +497,7 @@ public partial class Pulse : Window {
  if(LiveDrop(steady)!=null)throw new Exception("live alert false positive");
  steady.Add(new Tick{stamp=DateTime.UtcNow,value=150});
  if(LiveDrop(steady)==null||ValidWebhook("https://example.com/api/webhooks/1/x")||!ValidWebhook("https://discord.com/api/webhooks/123456789/abcdefghijklmnopqrstuvwxyz"))throw new Exception("alerts");
+ if(win.Offers().Count()!=3||!win.Offers().First().Contains("StarterPack"))throw new Exception("offers");
  if(win.Trial().Count()!=2||!win.BeforeAfter().Any()||!win.Alerts().Any()||typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua")==null)throw new Exception("analysis");
  win.key="test-private-sentinel";
  if(win.desk.history.Count<100||!win.Compare(win.change).Any()||!win.GoalLines().Any()||!win.Outliers().Any())throw new Exception("Archive/Goals/Agent");

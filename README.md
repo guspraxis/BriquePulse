@@ -65,7 +65,12 @@ Pulse.Step(player, 3)
 -- Dans les gestionnaires concernés uniquement
 Pulse.Event(player, "FirstMission")
 Pulse.Error(player, "SyncFailed")
+-- Quand le joueur voit une offre, puis seulement après un achat validé par Roblox
+Pulse.Offer(player, "StarterPack")
+Pulse.Purchase(player, "StarterPack")
 ```
+
+La page **Revenus** affiche la conversion de chaque offre sur 7 jours : joueurs uniques ayant acheté / joueurs uniques ayant vu l’offre. Les noms de produits doivent figurer dans la liste autorisée du plugin. Les scripts déjà installés ne sont pas modifiés : pour obtenir Offer et Purchase, supprime BriquePulse et BriqueStart de ServerScriptService puis relance l’installation depuis le plugin mis à jour.
 
 Le module mesure la version à l’arrivée, la zone toutes les 60 secondes et la dernière zone connue au départ. La grille couvre X et Z de −256 inclus à 256 exclus. Les autres positions sont ignorées. Les places d’un même univers partagent la grille. Les mesures sont agrégées, peuvent être incomplètes et dépendent des délais de Roblox. Les codes d’erreur sont explicitement signalés par ton jeu. Le module ne lit pas les logs ou le code source des jeux.
 

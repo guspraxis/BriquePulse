@@ -28,7 +28,8 @@ public partial class Pulse {
  Metric crashes=new Metric("ClientCrashCount","Crashs par système","","OperatingSystem");
  string note="";
  DateTime change=DateTime.UtcNow.Date.AddDays(-8);
- string[] signals={"BPZone","BPExit","BPError","BPExposure","BPSuccess","BPEvent","BPBuild"};
+ string[] signals={"BPZone","BPExit","BPError","BPExposure","BPSuccess","BPEvent","BPBuild","BPOffer","BPPurchase"};
+ static bool UniqueUsers(string code){return code=="BPExposure"||code=="BPSuccess"||code=="BPOffer"||code=="BPPurchase";}
  void ClearDetails(){
  custom.Clear();benchmarks.Clear();memory.Clear();note="";avatar=null;lastAlert="";
  foreach(var m in new[]{versions,devices,crashes}){m.groups.Clear();m.points.Clear();m.err=null;}
@@ -41,6 +42,7 @@ public partial class Pulse {
  custom["BPError"]["TutorialTimeout"]=18;custom["BPEvent"]["FirstMission"]=842;custom["BPBuild"]["42"]=1240;
  custom["BPExposure"]["A"]=1160;custom["BPExposure"]["B"]=1200;
  custom["BPSuccess"]["A"]=420;custom["BPSuccess"]["B"]=516;
+ custom["BPOffer"]["StarterPack"]=2140;custom["BPPurchase"]["StarterPack"]=96;custom["BPOffer"]["VIP"]=860;custom["BPPurchase"]["VIP"]=21;custom["BPOffer"]["Boost2x"]=1530;
  benchmarks.Add("J1   ·   médiane 15 %   ·   90e percentile 27 %   ·   exemple");
  foreach(var m in new[]{versions,devices,crashes})for(int i=0;i<2;i++){
  var p=new PointData{value=m==crashes?18-10*i:47+10*i,time=DateTime.UtcNow.Date.AddDays(-1)};
@@ -65,7 +67,7 @@ public partial class Pulse {
  foreach(var code in signals){
  try{
  var end=DateTime.UtcNow.Date;
- var res=await FunnelCall<Op>("metrics",new{metric=code=="BPExposure"||code=="BPSuccess"?"CustomEventCountUser":"CustomEventCount",granularity="None",breakdown=new[]{"CustomField1"},filter=new[]{new{dimension="CustomEventName",values=new[]{code},operation="In"}},startTime=Stamp(end.AddDays(-7)),endTime=Stamp(end)},ct);
+ var res=await FunnelCall<Op>("metrics",new{metric=UniqueUsers(code)?"CustomEventCountUser":"CustomEventCount",granularity="None",breakdown=new[]{"CustomField1"},filter=new[]{new{dimension="CustomEventName",values=new[]{code},operation="In"}},startTime=Stamp(end.AddDays(-7)),endTime=Stamp(end)},ct);
  ct.ThrowIfCancellationRequested();
  var map=new Dictionary<string,double>();
  foreach(var s in res.response.values){
@@ -111,6 +113,16 @@ public partial class Pulse {
  var cell=new Border{Margin=new Thickness(2),Height=36,CornerRadius=new CornerRadius(5),Background=found?new SolidColorBrush(c){Opacity=.12+.88*Math.Sqrt(n/max)}:B(bg),ToolTip="X "+x+" / Z "+z+"   ·   "+(found?Num(n):"—")};
  Grid.SetRow(cell,z);Grid.SetColumn(cell,x);grid.Children.Add(cell);}
  return Box(V(T(title,17,white,true),Gap(),grid,Gap(),T("Maximum   "+Num(max)+"    ·    survole une case",12,muted)));}
+ // Conversion par produit : joueurs uniques ayant acheté / joueurs uniques ayant vu l’offre, sur 7 jours.
+ IEnumerable<string> Offers(){
+ if(!custom.ContainsKey("BPOffer"))yield break;
+ Dictionary<string,double> bought;custom.TryGetValue("BPPurchase",out bought);
+ foreach(var pair in custom["BPOffer"].Where(p=>p.Value>0).OrderByDescending(p=>p.Value).Take(12)){
+ double n=0;if(bought!=null)bought.TryGetValue(pair.Key,out n);
+ yield return pair.Key+"     "+Num(n)+" acheteurs / "+Num(pair.Value)+" joueurs exposés     "+Num(n/pair.Value," %");}}
+ FrameworkElement OfferPanel(){
+ return V(Listing("Offres en jeu   ·   conversion sur 7 jours UTC",Offers(),"Aucune offre mesurée. Appelle Pulse.Offer quand le joueur voit une offre, puis Pulse.Purchase après un achat validé."),Gap(6),
+ T("Joueurs uniques sur la période. Une offre vue mais jamais achetée apparaît à 0 %. Les petits effectifs varient beaucoup d’une semaine à l’autre.",12,muted));}
  IEnumerable<string> Trial(){
  if(!custom.ContainsKey("BPExposure")||!custom.ContainsKey("BPSuccess"))yield break;
  foreach(string arm in new[]{"A","B"}){

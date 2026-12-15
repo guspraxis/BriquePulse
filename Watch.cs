@@ -34,6 +34,8 @@ public partial class Pulse {
  public Dictionary<string,double> hourly=new Dictionary<string,double>();
  public Dictionary<string,int> hourlyN=new Dictionary<string,int>();
  public List<string> eventFunnels=new List<string>();
+ public int lastPage,lastDays=7;
+ public bool hideStart;
  public int board;
 }
  Desk desk;
@@ -56,6 +58,7 @@ public partial class Pulse {
  desk.actions.Add("Tester un tutoriel plus court et suivre la rétention J1.");
  desk.builds.Add(new Milestone{date=DateKey(change),label="Version 42",note="Tutoriel simplifié · exemple"});DemoPeaks();}}
  if(desk.boards.Count==0)desk.boards.Add(DefaultBoard());
+ RestorePage();
  if(demo&&pulses.Count==0){
  hourLines.Add("Exemple • 635 entrées, 421 départs en zone, 152 événements");
  pulses.AddRange(live.points.Select(p=>new Tick{stamp=p.time,value=p.value.Value}));

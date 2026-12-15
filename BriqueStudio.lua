@@ -66,6 +66,9 @@ local funnel = row("TextBox","Tutorial",34)
 local labels = row("TextBox","Start,FirstTask,Complete",42)
 row("TextLabel","Événements, codes d’erreur et produits autorisés (offres et achats)",44)
 local events = row("TextBox","FirstMission,SyncFailed,StarterPack",38)
+local detect = row("TextButton","Détecter dans mes scripts",34)
+detect.BackgroundColor3 = Color3.fromRGB(43,41,38)
+detect.TextColor3 = Color3.fromRGB(236,232,225)
 row("TextLabel","Carte du jeu : taille d’une case en studs, puis centre X et Z. La grille fait 8 × 8 cases : avec 64, elle couvre 512 studs.",58)
 local area = row("TextBox","64, 0, 0",34)
 row("TextLabel","Le module mesure les zones, les départs et la version. Les autres événements nécessitent des appels depuis tes scripts serveur.",70)
@@ -275,6 +278,45 @@ do
         status.Text = "Un script BriquePulse existe mais n’a pas été créé par ce plugin. Aucun remplacement."
     end
 end
+-- Cherche dans les scripts du jeu les codes passés à Pulse.Event, Error, Offer et Purchase,
+-- puis les ajoute à la liste sans retirer ceux déjà saisis.
+local function scan()
+    local found, seen, order, scripts = 0, {}, {}, 0
+    for v in events.Text:gmatch("[^,]+") do
+        local name = v:match("^%s*(.-)%s*$")
+        if name ~= "" and not seen[name] then seen[name] = true; table.insert(order,name) end
+    end
+    local before = #order
+    for _,item in ipairs(game:GetDescendants()) do
+        if item:IsA("LuaSourceContainer") and item.Name ~= "BriquePulse" then
+            local ok, src = pcall(function() return item.Source end)
+            if ok and type(src) == "string" and src:find("Pulse",1,true) then
+                local hit = false
+                for _,method in ipairs({"Event","Error","Offer","Purchase"}) do
+                    for code in src:gmatch("[%w_]+%."..method.."%s*%(%s*[^,%)]-,%s*[\"']([^\"']+)[\"']") do
+                        hit = true
+                        if code:match("^[%a][%w_ ]*$") and #code <= 32 and not seen[code] then
+                            seen[code] = true; table.insert(order,code)
+                        end
+                    end
+                end
+                if hit then scripts = scripts + 1 end
+            end
+        end
+    end
+    found = #order - before
+    events.Text = table.concat(order,",")
+    if found == 0 then
+        status.Text = scripts == 0 and "Aucun appel Pulse.Event, Error, Offer ou Purchase trouvé dans tes scripts."
+            or "Tous les codes utilisés dans tes scripts sont déjà dans la liste."
+    else
+        status.Text = found.." code(s) ajouté(s) depuis "..scripts.." script(s). Vérifie la liste puis valide l’installation."
+    end
+end
+detect.Activated:Connect(function()
+    local ok,err = pcall(scan)
+    if not ok then status.Text = "Analyse impossible : "..tostring(err) end
+end)
 local preview
 local function add()
     assert(not game:GetService("RunService"):IsRunning(),"Arrête le test avant l’installation.")
@@ -293,7 +335,7 @@ local function add()
     if preview ~= body then
         preview = body
         status.Text = module and "Le module BriquePulse sera remplacé par la nouvelle version avec ces réglages. Tes appels Pulse.* restent valables. Annulable avec Ctrl+Z."
-            or "Vérifie les doublons dans ton jeu. Ajout de BriquePulse et BriqueStart dans ServerScriptService, avec 9 noms d’événements possibles."
+            or "Vérifie les doublons dans ton jeu. Ajout de BriquePulse et BriqueStart dans ServerScriptService, avec 10 noms d’événements possibles."
         install.Text = module and "Confirmer la mise à jour" or "Confirmer l’ajout au jeu ouvert"
         return
     end
@@ -320,7 +362,7 @@ local function add()
     assert(ok,err)
     preview = nil
     status.Text = old and "Scripts mis à jour. Publie le jeu pour appliquer la nouvelle version." or "Scripts ajoutés. Relie les étapes aux actions du joueur avant de publier."
-    example.Text = 'local Pulse = require(game.ServerScriptService.BriquePulse)\nPulse.Step(player, 1)\nPulse.Event(player, "'..codes[1]..'")\nPulse.Offer(player, "'..codes[#codes]..'")\nPulse.Purchase(player, "'..codes[#codes]..'")\n-- Achats de passes et produits : suivis automatiquement'
+    example.Text = 'local Pulse = require(game.ServerScriptService.BriquePulse)\nPulse.Step(player, 1)\nPulse.Event(player, "'..codes[1]..'")\nPulse.Offer(player, "'..codes[#codes]..'")\nPulse.Purchase(player, "'..codes[#codes]..'")\nPulse.Level(player, 5)\nPulse.Earn(player, "Coins", 50, solde)\nPulse.Spend(player, "Coins", 200, solde, "Shop", "EpeeFeu")\n-- Achats de passes et produits : suivis automatiquement'
     install.Text = old and "Mise à jour terminée" or "Installation terminée"
 end
 install.Activated:Connect(function()

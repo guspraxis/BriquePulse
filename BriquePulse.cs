@@ -205,10 +205,12 @@ public partial class Pulse : Window {
  if(list.Count>=2){var old=list[list.Count-2];if(old.value>0&&p.time-old.time==TimeSpan.FromDays(1)){double d=(p.value.Value/old.value.Value-1)*100;bool bad=m.code=="ClientCrashCount"?d>0:d<0;delta=Pill(d.ToString("+0.#;-0.#;0")+" %",bad?red:green);delta.ToolTip="Évolution par rapport à la veille";}}
  var box=Box(V(Caption(m.label),Gap(8),Row(Big(Format(p,m),26),delta),Gap(10),Plot(m,true),Gap(8),T(p==null?"—":Day(p)+"  ·  UTC",11,muted)),17);
  if(idx==selected)box.BorderBrush=B(accent);
+ var meaning=Meaning(m);if(meaning!=null)box.ToolTip=meaning;
  box.Cursor=System.Windows.Input.Cursors.Hand;box.MouseLeftButtonUp+=delegate{selected=idx;Draw();scroll.ScrollToTop();};return box;}
  FrameworkElement Chart(Metric m,int span=0){
  var p=Range(m,span).LastOrDefault();
- return Box(V(Row(T(m.label,16,white,true),p==null?(UIElement)Gap(1):H(Big(Format(p,m),20),T("    "+p.time.ToString(m==live?"HH:mm:ss":"dd MMM")+" UTC",12,muted))),Gap(16),Plot(m,false,span),Gap(9),T(m==live?(key==""?"Relevés de cette session  ·  60 dernières minutes":"Open Cloud  ·  maximum par minute sur la dernière heure"):Lag(m)>0?"Date de première visite  ·  cohortes ayant atteint J"+Lag(m)+" en UTC":"Derniers jours UTC terminés  ·  survole la courbe pour lire les valeurs",12,muted)),21);}
+ var head=T(m.label,16,white,true);var meaning=Meaning(m);if(meaning!=null){head.ToolTip=meaning;head.Cursor=System.Windows.Input.Cursors.Help;}
+ return Box(V(Row(head,p==null?(UIElement)Gap(1):H(Big(Format(p,m),20),T("    "+p.time.ToString(m==live?"HH:mm:ss":"dd MMM")+" UTC",12,muted))),Gap(16),Plot(m,false,span),Gap(9),T(m==live?(key==""?"Relevés de cette session  ·  60 dernières minutes":"Open Cloud  ·  maximum par minute sur la dernière heure"):Lag(m)>0?"Date de première visite  ·  cohortes ayant atteint J"+Lag(m)+" en UTC":"Derniers jours UTC terminés  ·  survole la courbe pour lire les valeurs",12,muted)),21);}
  static string Label(Series s){var d=s.breakdowns.FirstOrDefault();return d==null?"":d.displayValue??d.value;}
  FrameworkElement Ranking(Metric m){
  var rows=m.groups.SelectMany(s=>s.dataPoints.Select(p=>new{p,s})).Where(x=>x.p.time>=DateTime.UtcNow.Date.AddDays(-days)).ToList();
@@ -247,16 +249,17 @@ public partial class Pulse : Window {
  if(warning!="")main.Children.Add(T(warning,13,red));
  main.Children.Add(Gap(19));
  var tabs=SectionTabs();if(tabs!=null){main.Children.Add(tabs);main.Children.Add(Gap(8));}
- if(page>0&&page<6){var range=H();foreach(int d in new[]{7,30}){int n=d;range.Children.Add(Btn(d+" j",()=>{days=n;Draw();},days==n));range.Children.Add(Gap(4));}main.Children.Add(range);main.Children.Add(Gap());}
+ if(page>0&&page<6){var range=H();foreach(int d in new[]{7,30}){int n=d;range.Children.Add(Btn(d+" j",()=>{days=n;RememberPage();Draw();},days==n));range.Children.Add(Gap(4));}main.Children.Add(range);main.Children.Add(Gap());}
  if(page==0){
+ var start=Checklist();if(start!=null){main.Children.Add(start);main.Children.Add(Gap());}
  var now=live.points.LastOrDefault();
  var items=new List<FrameworkElement>();
  Action<string,string,string> stat=(l,val,c)=>items.Add(Box(V(Caption(l),Gap(8),Big(val,28,white))));
  stat(live.label,Format(now,live),blue);stat("Pic observé sur 1 h",now==null?"—":Num(live.points.Max(p=>p.value.Value)),white);
  if(game!=null){if(key!="")stat("Joueurs en ligne",game.playing.HasValue?Num(game.playing.Value):"—",green);stat("Visites cumulées",game.visits.HasValue?Num(game.visits.Value):"—",white);stat("Favoris",game.favoritedCount.HasValue?Num(game.favoritedCount.Value):"—",white);}
  main.Children.Add(Tiles(Compact()?2:items.Count,items.ToArray()));main.Children.Add(Gap());main.Children.Add(Chart(live));main.Children.Add(Gap());
- if(key==""&&!demo)main.Children.Add(Box(Row(T("Retrouve la rétention, les revenus et l’audience avec ton compte Roblox.",14,muted),Btn("Autoriser ce jeu   ↗",()=>{var chosen=new Shortcut{uid=id,title=game==null?"Ton jeu":game.name};Login();Private(chosen);},true))));
- else {main.Children.Add(T("Derniers résultats quotidiens   ·   publication différée par Roblox",14,muted));main.Children.Add(Gap());var cards=new List<FrameworkElement>();foreach(int i in order){int k=i;var box=Card(metrics[i],-1);Reorder(box,k);box.PreviewMouseLeftButtonUp+=delegate(object sender,System.Windows.Input.MouseButtonEventArgs e){e.Handled=true;selected=k;page=k/3+1;Draw();scroll.ScrollToTop();};cards.Add(box);}main.Children.Add(Tiles(Compact()?1:3,cards.ToArray()));main.Children.Add(Gap());main.Children.Add(AlertPanel());}
+ if(key==""&&!demo){if(start==null)main.Children.Add(Box(Row(T("Retrouve la rétention, les revenus et l’audience avec ton compte Roblox.",14,muted),Btn("Autoriser ce jeu   ↗",()=>{var chosen=new Shortcut{uid=id,title=game==null?"Ton jeu":game.name};Login();Private(chosen);},true))));}
+ else {main.Children.Add(ChangesBox());main.Children.Add(Gap());main.Children.Add(T("Derniers résultats quotidiens   ·   publication différée par Roblox",14,muted));main.Children.Add(Gap());var cards=new List<FrameworkElement>();foreach(int i in order){int k=i;var box=Card(metrics[i],-1);Reorder(box,k);box.PreviewMouseLeftButtonUp+=delegate(object sender,System.Windows.Input.MouseButtonEventArgs e){e.Handled=true;selected=k;page=k/3+1;RememberPage();Draw();scroll.ScrollToTop();};cards.Add(box);}main.Children.Add(Tiles(Compact()?1:3,cards.ToArray()));main.Children.Add(Gap());main.Children.Add(AlertPanel());}
  }else if(page==11)main.Children.Add(Monitor());
  else if(page==12)main.Children.Add(Personal());
  else if(page==13)main.Children.Add(Goals());
@@ -511,6 +514,10 @@ public partial class Pulse : Window {
  app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
  Lay(root,1080,810);if(((FrameworkElement)root.Content).ActualWidth<500)throw new Exception("Layout "+i);
  Shot(root,1080,810,"work/page"+i+".png");}
+ win.demo=false;win.page=0;win.Draw();
+ if(win.Checklist()==null)throw new Exception("checklist");
+ Lay(win.scroll,1080,810);app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));Lay(win.scroll,1080,810);Shot(win.scroll,1080,810,"work/pageStart.png");
+ win.demo=true;win.Draw();
  if(!Newer("v3.1.1")||Newer("v3.1.0")||!ValidDigest(new byte[0],"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")||ValidDigest(new byte[1],"sha256:wrong"))throw new Exception("update");
  if(Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")!="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")throw new Exception("PKCE");
  var steady=Enumerable.Range(0,40).Select(n=>new Tick{stamp=DateTime.UtcNow.AddMinutes(n-40),value=300}).ToList();
@@ -531,6 +538,7 @@ public partial class Pulse : Window {
  int wallAt=Wall(win.levelsNew);
  if(wallAt<0||win.levelsNew[wallAt-1].Item1!=8||ReachLevel(win.levelsNew,5)<=0||ReachLevel(win.levelsNew,5)>=1||Wall(new List<Tuple<int,double>>{Tuple.Create(1,100.0),Tuple.Create(2,95.0)})!=-1)throw new Exception("progression");
  if(NewUser("true")!=true||NewUser("Returning")!=false||NewUser("?")!=null||win.newDaily.Count<20||!win.NewcomerAdvice().Any()||win.StatLines().Count()!=4)throw new Exception("newcomers");
+ if(win.StartSteps().Count!=5||win.Checklist()!=null||!win.SinceYesterday().Any()||!win.Meaning(win.metrics[3]).Contains("lendemain")||win.Meaning(win.live)!=null)throw new Exception("ease");
  if(win.Offers().Count()!=3||!win.Offers().First().Contains("StarterPack"))throw new Exception("offers");
  if(win.Trial().Count()!=2||!win.BeforeAfter().Any()||!win.Alerts().Any()||typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua")==null)throw new Exception("analysis");
  win.key="test-private-sentinel";

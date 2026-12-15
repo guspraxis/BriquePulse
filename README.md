@@ -15,10 +15,14 @@ Le serveur utilise JSON-RPC sur les flux standard du processus. Aucun port rése
 
 ## Suivi et personnalisation
 
-La barre latérale regroupe l’application en sept rubriques : **Accueil**, **Mon dashboard**, **Statistiques** (engagement, rétention, revenus, audience, performances), **Joueurs** (parcours, événements, carte du jeu, tests A/B), **Santé du jeu** (Live Monitor, diagnostic, versions), **Objectifs et alertes** et **Assistant IA** (agent de suivi, serveur MCP). Les onglets en haut de chaque rubrique donnent accès à ses pages. Le bouton **Plus** réunit l’ouverture d’un autre jeu, le plein écran, la zone de notification, le plugin Studio et les mises à jour. **Exporter** propose le rapport et le CSV.
+La barre latérale regroupe l’application en sept rubriques : **Accueil**, **Mon dashboard**, **Statistiques** (engagement, rétention, revenus, audience, performances, économie, comparaison), **Joueurs** (nouveaux joueurs, parcours, progression, événements, carte du jeu, tests A/B), **Santé du jeu** (Live Monitor, diagnostic, versions), **Objectifs et alertes** et **Assistant IA** (agent de suivi, serveur MCP). Les onglets en haut de chaque rubrique donnent accès à ses pages. Le bouton **Plus** réunit l’ouverture d’un autre jeu, le plein écran, la zone de notification, le plugin Studio et les mises à jour. **Exporter** propose le rapport et le CSV.
 
 Style : fond charbon, une seule couleur d’accent (brique), chiffres en Bahnschrift à chasse fixe, icônes vectorielles. Les listes déroulantes, dates, barres de défilement et infobulles suivent le thème sombre ; le calendrier qui s’ouvre depuis un champ de date reste celui de Windows.
 
+- **Pour bien démarrer** (Accueil) : liste des étapes restantes (autoriser l’accès, installer le plugin, envoyer des événements, fixer un objectif, Discord en option) avec un bouton pour chacune. **Masquer** la retire pour ce jeu.
+- **Ce qui a changé depuis la veille** (Accueil) : en phrases simples, les indicateurs principaux qui bougent d’au moins 5 % (1 point pour un taux), les événements en chute ou en hausse et les nouveaux joueurs.
+- **Explications** : survole une carte ou le titre d’une courbe pour savoir ce que mesure le chiffre, ta moyenne sur 30 jours et où le comparer à des jeux similaires (Creator Hub).
+- L’application **rouvre la dernière page** consultée pour chaque jeu, avec la même période (7 ou 30 jours).
 - **Live Monitor** interroge le jeu toutes les 30 secondes et jusqu’à 100 serveurs publics de la place principale environ une fois par minute. Les variations sont nettes. Les événements du plugin affichent la dernière heure publiée pour chaque signal sur 24 heures. Les départs hors grille peuvent manquer.
 - **Mon dashboard** permet de nommer plusieurs vues, de choisir les widgets, de déplacer leurs en-têtes en mode édition, de modifier la largeur et de comparer deux courbes normalisées. Les écrans étroits passent en une colonne. F11 active le plein écran. Double-clique sur l’icône dans la zone de notification pour restaurer la fenêtre.
 - **Objectifs** compare les dernières mesures aux seuils choisis. Un nouvel objectif sur la même mesure remplace le précédent.
@@ -26,6 +30,11 @@ Style : fond charbon, une seule couleur d’accent (brique), chiffres en Bahnsch
 - **Heures calmes et résumé Discord** : dans **Objectifs et alertes**, les heures calmes (22 h – 8 h) ne laissent passer que les chutes graves (−50 %). Le résumé quotidien envoie le bilan local sur Discord à partir de 8 h, une fois par jour.
 - **Hausses d’erreurs** : **Diagnostic** signale un code d’erreur dont le dernier jour publié atteint au moins le double de sa moyenne des 6 jours précédents (10 erreurs minimum), avec une alerte.
 - **Événements** (rubrique Joueurs) analyse les appels `Pulse.Event(player, "Code")` : déclenchements sur 7 jours et évolution face aux 7 jours précédents, joueurs touchés par jour, part des joueurs actifs, nombre moyen par joueur, tendance sur 28 jours, détail jour par jour en cliquant sur une ligne et filtre par nom. Une chute d’au moins 50 % sur la dernière journée (moyenne d’au moins 20 par jour) déclenche une alerte Windows ou Discord. Les **entonnoirs d’événements** se construisent en choisissant des événements dans l’ordre ; ils comptent les joueurs uniques sur 7 jours par étape. C’est une approximation, car Roblox ne donne pas l’ordre des actions de chaque joueur : pour un parcours ordonné exact, utilise `Pulse.Step`. Si l’API Roblox l’accepte, la page liste aussi les autres événements personnalisés envoyés par le jeu. Les données arrivent par jour, avec environ un jour de retard.
+- **Valeurs et appareils** : `Pulse.Event(player, "CoinsCollected", 25)` envoie une valeur. Le tableau affiche alors la somme sur 7 jours ; le détail d’un événement donne la valeur par déclenchement, par joueur et la répartition des joueurs par appareil (PC, téléphone, tablette, console).
+- **Économie** (rubrique Statistiques) suit `Pulse.Earn(player, "Coins", montant, solde)` et `Pulse.Spend(player, "Coins", montant, solde, "Shop", "EpeeFeu")` via les événements économiques de Roblox : gagné et dépensé sur 7 jours, part dépensée, solde moyen, origine de la monnaie (jeu, boutique, Robux, récompenses…), dépenses par catégorie, objets les plus achetés et conseils d’équilibrage. Trois monnaies au plus sont chargées.
+- **Progression** (rubrique Joueurs) suit `Pulse.Level(player, niveau)` (1 à 500, seul le niveau le plus haut de la session est envoyé) : joueurs par niveau, part qui atteint les niveaux 5 et 10, passages les plus difficiles et « mur de difficulté ». La vue **Nouveaux joueurs** se lit comme un entonnoir ; la vue **Tous les joueurs** non, car un joueur avancé n’apparaît qu’à partir de son niveau.
+- **Nouveaux joueurs** (rubrique Joueurs) : nouveaux joueurs par jour, part des actifs, retour le lendemain, durée de session des nouveaux face aux habitués et durée de la première session. Ces chiffres viennent de Roblox sans code à ajouter.
+- Les conseils (économie, progression, nouveaux joueurs) sont des repères indicatifs fondés sur des seuils simples : compare surtout tes semaines entre elles.
 - **Parcours** affiche pour chaque étape la part conservée depuis l’étape précédente, met en évidence la plus forte perte et donne la conversion totale.
 - **Comparer** (rubrique Statistiques) met côte à côte deux périodes de 7, 14 ou 30 jours à partir de l’historique archivé sur ce PC.
 - **Heures de pointe** (Live Monitor) : grille jour × heure des joueurs en ligne sur 28 jours, en heure locale, mesurée quand Brique Pulse est ouvert.
@@ -65,7 +74,7 @@ La liste affiche les univers consentis lorsque Roblox accepte la requête de dé
 ## Plugin Studio
 
 1. Enregistre **BriqueStudio.lua** via **Plus › Installer le plugin Roblox Studio** dans le dossier des plugins locaux de Roblox Studio. Redémarre Studio et ouvre ton expérience en édition.
-2. Ouvre la barre Brique Pulse. Vérifie les événements déjà présents, indique le tunnel, ses étapes et les codes autorisés, puis valide l’aperçu. Le plugin demande la permission de modifier les scripts. Il ajoute uniquement BriquePulse et BriqueStart dans ServerScriptService, sans écrasement. Une opération d’annulation Studio retire ces ajouts.
+2. Ouvre la barre Brique Pulse. Vérifie les événements déjà présents, indique le tunnel, ses étapes et les codes autorisés, puis valide l’aperçu. **Détecter dans mes scripts** cherche les appels `Pulse.Event`, `Error`, `Offer` et `Purchase` déjà écrits dans ton jeu et ajoute leurs codes à la liste. Le plugin demande la permission de modifier les scripts. Il ajoute uniquement BriquePulse et BriqueStart dans ServerScriptService, sans écrasement. Une opération d’annulation Studio retire ces ajouts.
 3. Relie les événements aux actions réelles dans des scripts serveur. Remplace les exemples par tes libellés, garde les codes fixes et ne transmets ni données personnelles ni secrets. Chaque appel doit avoir un joueur valide. Les événements réels nécessitent un serveur publié. Le plugin ne publie rien.
 
 ```lua
@@ -81,7 +90,16 @@ Pulse.Error(player, "SyncFailed")
 -- Quand le joueur voit une offre, puis seulement après un achat validé par Roblox
 Pulse.Offer(player, "StarterPack")
 Pulse.Purchase(player, "StarterPack")
+-- Avec une valeur (pièces ramassées, dégâts…)
+Pulse.Event(player, "CoinsCollected", 25)
+-- Montée de niveau (1 à 500)
+Pulse.Level(player, 5)
+-- Économie : montant positif, puis solde après l’opération
+Pulse.Earn(player, "Coins", 50, solde)
+Pulse.Spend(player, "Coins", 200, solde, "Shop", "EpeeFeu")
 ```
+
+`Pulse.Level`, `Pulse.Earn` et `Pulse.Spend` n’ont pas besoin d’être déclarés dans le plugin. Le type de transaction (5ᵉ argument) vaut `Gameplay` par défaut ; les autres sont `Shop`, `IAP`, `TimedReward`, `Onboarding` et `ContextualPurchase`. Roblox accepte au plus 5 monnaies.
 
 Les achats de passes de jeu et de produits développeur sont aussi suivis automatiquement, sous les noms « Pass 123 » et « Produit 456 » (un achat de produit confirmé peut encore échouer dans ProcessReceipt : la mesure reste indicative). La page **Revenus** affiche la conversion de chaque offre sur 7 jours : joueurs uniques ayant acheté / joueurs uniques ayant vu l’offre. Les noms de produits doivent figurer dans la liste autorisée du plugin. Si Brique Pulse est déjà installé dans ton jeu, le plugin relit tes réglages et propose **Mettre à jour les scripts** : le module est remplacé par la nouvelle version, tes réglages et tes appels Pulse.* restent valables (Ctrl+Z pour annuler).
 

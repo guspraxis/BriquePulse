@@ -75,7 +75,7 @@ public partial class Pulse {
   Tuple.Create("Assistant IA",IconChat,new[]{14,15},"Bilans automatiques et serveur MCP")};
  static readonly string[] PageNames={"Accueil","Engagement","Rétention","Revenus","Audience","Performances","Parcours","Carte du jeu","Versions","Tests A/B","Diagnostic","Live Monitor","Mon dashboard","Objectifs et alertes","Agent de suivi","Serveur MCP","Comparer","Événements","Économie","Progression","Nouveaux joueurs"};
  bool Available(int p){return p==0||(p>=11&&p<=15)||PrivateGame();}
- void Open(int p){page=p;selected=p==5?9:Math.Max(0,(p-1)*3);Draw();scroll.ScrollToTop();}
+ void Open(int p){page=p;selected=p==5?9:Math.Max(0,(p-1)*3);RememberPage();Draw();scroll.ScrollToTop();}
  FrameworkElement SectionTabs(){
   var group=Sections().FirstOrDefault(g=>g.Item3.Contains(page));
   if(group==null)return null;

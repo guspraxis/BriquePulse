@@ -236,7 +236,7 @@ public partial class Pulse : Window {
  Draw();}
  void Draw(){
  Enter();
- var main=V(Row(T(channel==null?"BRIQUE   /   3.1":"●   MCP ACTIF",11,channel==null?muted:green,true),H(Btn("✦  Assistant",OpenAssistant,true),Gap(6),Btn("CSV",Export),Gap(6),Btn("Changer de jeu",Login))),Gap(16));
+ var main=V(Row(T(channel==null?"BRIQUE   /   3.1":"●   MCP ACTIF",11,channel==null?muted:green,true),H(Btn("✦  Assistant",OpenAssistant,true),Gap(6),Btn("Rapport",ExportReport),Gap(6),Btn("CSV",Export),Gap(6),Btn("Changer de jeu",Login))),Gap(16));
  main.MaxWidth=1350;main.Margin=new Thickness(18,18,18,30);
  var title=T(game==null?"Univers "+id:game.name,26,white,true);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
  main.Children.Add(Row(title,T(demo?"●   DÉMO   /   DONNÉES FICTIVES":key==""?"●   SUIVI PUBLIC":"●   OPEN CLOUD",13,demo?orange:green,true)));
@@ -512,6 +512,8 @@ public partial class Pulse : Window {
  win.page=12;win.Draw();win.ClickLabel("Personnaliser");win.ClickLabel("+ Vue");win.ClickLabel("Terminer");
  if(win.desk.boards.Count<2)throw new Exception("views");
  win.desk.boards.RemoveAt(win.desk.board);win.desk.board=0;win.StoreDesk();
+ var html=win.ReportHtml();File.WriteAllText("work/report.html",html,new UTF8Encoding(false));
+ if(html.Contains(win.key)||!html.Contains("Indicateurs")||!html.Contains("StarterPack")||!html.Contains("class=heat")||html.Contains("<script"))throw new Exception("report");
  if(win.Snapshot().Contains(win.key)||!win.Snapshot().Contains("562 joueurs"))throw new Exception("snapshot");
  win.Login();
  win.ClickLabel("Connecter mon compte");

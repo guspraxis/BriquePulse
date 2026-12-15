@@ -104,10 +104,10 @@ public partial class Pulse : Window {
  public Pulse(){
  Title="Brique Pulse   •   Analytics Roblox";Width=1210;Height=840;MinWidth=920;MinHeight=660;WindowStartupLocation=WindowStartupLocation.CenterScreen;Background=B(bg);FontFamily=new FontFamily("Segoe UI");var layout=new DockPanel();DockPanel.SetDock(side,Dock.Right);layout.Children.Add(side);layout.Children.Add(scroll);Content=layout;
  SizeChanged+=delegate{side.Width=Math.Min(440,ActualWidth*.42);};
- PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.F11||(full&&e.Key==System.Windows.Input.Key.Escape)){Fullscreen();e.Handled=true;}};
+ PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.K&&System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control){QuickSearch();e.Handled=true;return;}if(e.Key==System.Windows.Input.Key.F11||(full&&e.Key==System.Windows.Input.Key.Escape)){Fullscreen();e.Handled=true;}};
  timer.Tick+=delegate{if(demo){ShareIfActive();RunDay();}else Refresh();};Closed+=delegate{if(flow!=null)flow.Cancel();if(tray!=null)tray.Dispose();StopSharing();timer.Stop();session.Cancel();key="";};Login();Loaded+=CheckRelease;}
  void Login(){
- ResetAnalysis();ClearDetails();ResetDesk();editing=false;shownPanel=null;shownPage=-1;
+ inDashboard=false;ResetAnalysis();ClearDetails();ResetDesk();editing=false;shownPanel=null;shownPage=-1;
  timer.Stop();session.Cancel();session=new CancellationTokenSource();key="";game=null;demo=busy=updating=false;page=selected=0;notice=warning="";last=cloud=DateTime.MinValue;
  live=new Metric("Playing","Joueurs en ligne");
  metrics=new[]{
@@ -145,7 +145,7 @@ public partial class Pulse : Window {
  if(ct.IsCancellationRequested)return;}
  await LoadFunnels(ct);if(ct.IsCancellationRequested)return;
  notice="Analyse des parcours…";await Details(ct);if(ct.IsCancellationRequested)return;
- await RecentSignals(ct);if(ct.IsCancellationRequested)return;updating=false;notice="";Archive();ShareIfActive();RefreshScreen();}}
+ await RecentSignals(ct);if(ct.IsCancellationRequested)return;await LoadErrorTrends(ct);if(ct.IsCancellationRequested)return;updating=false;notice="";Archive();ShareIfActive();RefreshScreen();}}
 
  void Sample(){
  game=new Game{name="Sky Island Brawl",playing=347,visits=1248932,favoritedCount=48032};last=DateTime.UtcNow;
@@ -232,10 +232,10 @@ public partial class Pulse : Window {
  return Box(v);}
  void RefreshScreen(){
  if(page==15||(page==12&&editing))return;
- if(page==8||page==13||page==14)return;
+ if(page==8||page==13||page==14||page==16)return;
  Draw();}
  void Draw(){
- Enter();
+ Enter();inDashboard=true;
  var main=V(Row(T(channel==null?"BRIQUE   /   3.1":"●   MCP ACTIF",11,channel==null?muted:green,true),H(Btn("✦  Assistant",OpenAssistant,true),Gap(6),ExportButton(),Gap(6),Btn("Changer de jeu",Login))),Gap(16));
  main.MaxWidth=1350;main.Margin=new Thickness(18,18,18,30);
  var title=T(game==null?"Univers "+id:game.name,26,white,true);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
@@ -260,6 +260,7 @@ public partial class Pulse : Window {
  else if(page==13)main.Children.Add(Goals());
  else if(page==14)main.Children.Add(AgentPage());
  else if(page==15)main.Children.Add(BridgePage());
+ else if(page==16)main.Children.Add(PeriodView());
  else if(page==8)main.Children.Add(HistoryView());
  else if(page>=7)main.Children.Add(Explore());else if(page==6)main.Children.Add(FunnelView());else if(page==4)main.Children.Add(Tiles(2,metrics.Skip(12).Take(4).Select(Ranking).ToArray()));
  else{
@@ -275,7 +276,8 @@ public partial class Pulse : Window {
   var m=new ContextMenu{PlacementTarget=b,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
   var report=new MenuItem{Header="Rapport à partager (page web, imprimable en PDF)"};report.Click+=delegate{ExportReport();};
   var csv=new MenuItem{Header="Données brutes (CSV pour Excel)"};csv.Click+=delegate{Export();};
-  m.Items.Add(report);m.Items.Add(csv);m.IsOpen=true;});
+  var weekly=new MenuItem{Header=String.IsNullOrEmpty(Recall<string>("report-folder"))?"Rapport automatique chaque semaine…":"Rapport automatique : activé (modifier)"};weekly.Click+=delegate{ChooseReportFolder();};
+  m.Items.Add(report);m.Items.Add(csv);m.Items.Add(new Separator());m.Items.Add(weekly);m.IsOpen=true;});
  b.ToolTip="Rapport ou données brutes";return b;}
  void Export(){
  var d=new Microsoft.Win32.SaveFileDialog{FileName="Brique-"+(demo?"demo":id)+".csv",Filter="CSV|*.csv"};
@@ -491,7 +493,7 @@ public partial class Pulse : Window {
  if(discovery.response.values[0].values[0].value!="Intro")throw new Exception("Funnel discovery");
  var op=new JavaScriptSerializer().Deserialize<Op>("{\"done\":true,\"response\":{\"values\":[{\"breakdowns\":[],\"dataPoints\":[{\"time\":\"2026-01-01T00:00:00Z\",\"value\":10000}]}]}}");
  if(op.response.values[0].dataPoints[0].time.ToUniversalTime().Day!=1)throw new Exception("date");
- for(int i=-1;i<16;i++){
+ for(int i=-1;i<17;i++){
  if(i==0){win.demo=true;win.Sample();win.DemoFunnels();}
  if(i>=0){win.page=i;win.selected=i==5?9:Math.Max(0,(i-1)*3);win.Draw();}
  var root=win.scroll;root.Measure(new Size(1080,810));root.Arrange(new Rect(0,0,1080,810));root.UpdateLayout();
@@ -506,6 +508,10 @@ public partial class Pulse : Window {
  if(LiveDrop(steady)!=null)throw new Exception("live alert false positive");
  steady.Add(new Tick{stamp=DateTime.UtcNow,value=150});
  if(LiveDrop(steady)==null||ValidWebhook("https://example.com/api/webhooks/1/x")||!ValidWebhook("https://discord.com/api/webhooks/123456789/abcdefghijklmnopqrstuvwxyz"))throw new Exception("alerts");
+ if(!Verdict(420,1160,516,1200).StartsWith("Écart probablement réel")||!Verdict(10,100,12,100).StartsWith("Pas encore concluant")||Math.Abs(Phi(1.96)-.975)>.001)throw new Exception("A/B");
+ var jump=new List<PointData>();for(int d=7;d>=1;d--)jump.Add(new PointData{time=DateTime.UtcNow.Date.AddDays(-d),value=d==1?40:3});
+ if(ErrorJump("Sync",jump)==null||ErrorJump("Sync",jump.Take(6).ToList())!=null)throw new Exception("errors");
+ if(!win.ZoneRisks().Any()||!win.ComparePeriods(win.periodA,win.periodB,7).Any()||win.PeakGrid()[5,18]==null||win.TrialVerdict()==null)throw new Exception("features");
  if(win.Offers().Count()!=3||!win.Offers().First().Contains("StarterPack"))throw new Exception("offers");
  if(win.Trial().Count()!=2||!win.BeforeAfter().Any()||!win.Alerts().Any()||typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua")==null)throw new Exception("analysis");
  win.key="test-private-sentinel";

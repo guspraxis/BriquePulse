@@ -26,3 +26,4 @@
 !/.github/workflows/build.yml
 !/Alerts.cs
 !/Report.cs
+!/Features.cs

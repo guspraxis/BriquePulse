@@ -83,10 +83,11 @@ public partial class Pulse {
   if(PrivateGame()){
    if(funnels.Count>0)b.Append("<section><h2>Parcours des joueurs · 7 jours</h2>"+FunnelHtml()+"</section>");
    b.Append(Section("Offres en jeu · conversion sur 7 jours",Offers(),"Aucune offre mesurée par le plugin."));
-   b.Append(Section("Tests A/B · 7 jours",Trial(),"Aucune variante mesurée."));
+   var verdict=TrialVerdict();
+   b.Append(Section("Tests A/B · 7 jours",verdict==null?Trial():Trial().Concat(new[]{verdict}),"Aucune variante mesurée."));
    var maps=HeatTable("BPZone","Fréquentation","70,152,255")+HeatTable("BPExit","Départs","255,123,83");
-   if(maps!="")b.Append("<section><h2>Carte du jeu · 7 jours</h2><p class=muted>Grille X/Z de 8 × 8 cases de 64 studs centrée sur l’origine.</p><div class=maps>"+maps+"</div></section>");
-   b.Append(Section("Erreurs signalées par le jeu · 7 jours",Lines("BPError"),"Aucun code d’erreur reçu."));
+   if(maps!="")b.Append("<section><h2>Carte du jeu · 7 jours</h2><p class=muted>Grille X/Z de 8 × 8 cases réglée dans le plugin.</p><div class=maps>"+maps+"</div>"+Section("Zones où les joueurs quittent le plus",ZoneRisks(),"—").Replace("<section>","<div>").Replace("</section>","</div>")+"</section>");
+   b.Append(Section("Erreurs signalées par le jeu · 7 jours",errorTrends.Concat(Lines("BPError")),"Aucun code d’erreur reçu."));
    if(desk!=null)b.Append(Section("Versions du jeu",VersionSummaries().Take(5),"Aucune version archivée."));}
   b.Append("<p class=muted>Les variations décrivent des corrélations, pas des causes. Vérifie les conclusions dans le Creator Dashboard avant de décider.</p></main></body></html>");
   return b.ToString();}

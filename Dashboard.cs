@@ -45,6 +45,7 @@ public partial class Pulse {
  more=Btn(slim?"⋯":"⋯   Plus",()=>{
   var m=new ContextMenu{PlacementTarget=more,Placement=System.Windows.Controls.Primitives.PlacementMode.Right};
   Action<string,Action> add=(label,act)=>{var mi=new MenuItem{Header=label};mi.Click+=delegate{act();};m.Items.Add(mi);};
+  add("Rechercher une page   (Ctrl+K)",QuickSearch);
   add("Suivre un autre jeu (nouvelle fenêtre)",()=>new Pulse().Show());
   add("Plein écran   (F11)",Fullscreen);
   add("Réduire dans la zone de notification",HideTray);
@@ -63,13 +64,13 @@ public partial class Pulse {
  static Tuple<string,string,int[],string>[] Sections(){return new[]{
   Tuple.Create("Accueil","◉",new[]{0},"Joueurs en ligne et derniers résultats"),
   Tuple.Create("Mon dashboard","▥",new[]{12},"Tes widgets et tes vues personnalisées"),
-  Tuple.Create("Statistiques","↗",new[]{1,2,3,4,5},"Engagement, rétention, revenus, audience, performances"),
+  Tuple.Create("Statistiques","↗",new[]{1,2,3,4,5,16},"Engagement, rétention, revenus, audience, performances, comparaison de périodes"),
   Tuple.Create("Joueurs","▽",new[]{6,7,9},"Parcours, carte du jeu et tests A/B"),
   Tuple.Create("Santé du jeu","◍",new[]{11,10,8},"Direct des serveurs, diagnostic et versions"),
   Tuple.Create("Objectifs et alertes","◎",new[]{13},"Seuils à atteindre et alertes Windows ou Discord"),
   Tuple.Create("Assistant IA","✦",new[]{14,15},"Bilans automatiques et serveur MCP")};}
- static readonly string[] PageNames={"Accueil","Engagement","Rétention","Revenus","Audience","Performances","Parcours","Carte du jeu","Versions","Tests A/B","Diagnostic","Live Monitor","Mon dashboard","Objectifs et alertes","Agent de suivi","Serveur MCP"};
- bool Available(int p){return p==0||p>=11||PrivateGame();}
+ static readonly string[] PageNames={"Accueil","Engagement","Rétention","Revenus","Audience","Performances","Parcours","Carte du jeu","Versions","Tests A/B","Diagnostic","Live Monitor","Mon dashboard","Objectifs et alertes","Agent de suivi","Serveur MCP","Comparer"};
+ bool Available(int p){return p==0||(p>=11&&p<=15)||PrivateGame();}
  void Open(int p){page=p;selected=p==5?9:Math.Max(0,(p-1)*3);Draw();scroll.ScrollToTop();}
  FrameworkElement SectionTabs(){
   var group=Sections().FirstOrDefault(g=>g.Item3.Contains(page));

@@ -1,4 +1,4 @@
--- Brique Pulse 2.0.0 • plugin local, aucune clé requise
+-- Brique Pulse 3.2.0 • plugin local, aucune clé requise
 local toolbar = plugin:CreateToolbar("Brique Pulse")
 local toggle = toolbar:CreateButton("BriquePulsePanel", "Configurer les analyses", "", "Brique Pulse")
 toggle.ClickableWhenViewportHidden = true
@@ -41,6 +41,8 @@ local funnel = row("TextBox","Tutorial",34)
 local labels = row("TextBox","Start,FirstTask,Complete",42)
 row("TextLabel","Événements, codes d’erreur et produits autorisés (offres et achats)",44)
 local events = row("TextBox","FirstMission,SyncFailed,StarterPack",38)
+row("TextLabel","Carte du jeu : taille d’une case en studs, puis centre X et Z. La grille fait 8 × 8 cases : avec 64, elle couvre 512 studs.",58)
+local area = row("TextBox","64, 0, 0",34)
 row("TextLabel","Le module mesure les zones, les départs et la version. Les autres événements nécessitent des appels depuis tes scripts serveur.",70)
 local install = row("TextButton","Ajouter les scripts serveur",42)
 local status = row("TextLabel","Aucun changement avant validation. Publication manuelle uniquement.",65)
@@ -52,6 +54,7 @@ local Players = game:GetService("Players")
 local Analytics = game:GetService("AnalyticsService")
 local Http = game:GetService("HttpService")
 local Config = game:GetService("ConfigService")
+local Market = game:GetService("MarketplaceService")
 local field = Enum.AnalyticsCustomFieldKeys.CustomField01.Name
 local sessions, zones, arms, done, offers = {}, {}, {}, {}, {}
 local Pulse = {}
@@ -65,8 +68,8 @@ local function zone(player)
     local char = player.Character
     local part = char and char:FindFirstChild("HumanoidRootPart")
     if not part then return zones[player] end
-    local x = math.floor(part.Position.X/64)+4
-    local z = math.floor(part.Position.Z/64)+4
+    local x = math.floor((part.Position.X-cx)/cellSize)+4
+    local z = math.floor((part.Position.Z-cz)/cellSize)+4
     if x < 0 or x > 7 or z < 0 or z > 7 then zones[player] = nil return nil end
     zones[player] = x.."_"..z
     return zones[player]
@@ -88,16 +91,31 @@ function Pulse.Error(player,code)
 end
 -- Offre affichée au joueur (une fois par session et par produit), puis achat confirmé.
 -- Appelle Purchase uniquement après la validation de l’achat par Roblox (ProcessReceipt ou fin d’achat réussie).
+-- Codes automatiques des achats Roblox : « Pass 123 » (passe de jeu) et « Produit 456 » (produit développeur).
+local function known(code)
+    return allowed[code] or (type(code) == "string" and (code:match("^Pass %d+$") or code:match("^Produit %d+$"))) ~= nil
+end
 function Pulse.Offer(player,code)
-    if not allowed[code] then return end
+    if not known(code) then return end
     offers[player] = offers[player] or {}
     if offers[player][code] then return end
     offers[player][code] = true
     log(player,"BPOffer",code)
 end
 function Pulse.Purchase(player,code)
-    if allowed[code] then log(player,"BPPurchase",code) end
+    if known(code) then log(player,"BPPurchase",code) end
 end
+-- Achats suivis automatiquement, sans appel dans tes scripts. Un achat de produit
+-- confirmé ici peut encore échouer dans ProcessReceipt : la mesure reste indicative.
+Market.PromptGamePassPurchaseFinished:Connect(function(player,id,bought)
+    if bought then log(player,"BPPurchase","Pass "..tostring(id)) end
+end)
+pcall(function()
+    Market.PromptProductPurchaseFinished:Connect(function(userId,id,bought)
+        local player = Players:GetPlayerByUserId(userId)
+        if bought and player then log(player,"BPPurchase","Produit "..tostring(id)) end
+    end)
+end)
 function Pulse.Variant(player)
     if arms[player] then return arms[player] end
     local ok,value = pcall(function()
@@ -145,40 +163,95 @@ local function split(text)
     end
     return list
 end
+local function readArea(text)
+    local nums = {}
+    for value in text:gmatch("[^,]+") do table.insert(nums,tonumber((value:gsub("%s",""))) ) end
+    local size, x, z = nums[1], nums[2] or 0, nums[3] or 0
+    assert(#nums >= 1 and #nums <= 3 and size and x and z,"Carte : indique la taille d’une case, puis éventuellement le centre X et Z.")
+    assert(size >= 8 and size <= 2048,"Carte : taille d’une case entre 8 et 2048 studs.")
+    assert(math.abs(x) <= 100000 and math.abs(z) <= 100000,"Carte : centre hors limites.")
+    return size, x, z
+end
+-- Relit les réglages d’un module déjà installé par ce plugin (toutes versions).
+local function parse(src)
+    local tunnel = src:match('^local tunnel = "([^"]*)"')
+    local s = src:match("local steps = {(.-)}")
+    local a = src:match("local allowed = {(.-)}")
+    if not tunnel or not s or not a then return nil end
+    local cfg = {tunnel=tunnel, steps={}, codes={}}
+    for v in s:gmatch('"([^"]*)"') do table.insert(cfg.steps,v) end
+    for v in a:gmatch('%["([^"]*)"%]') do table.insert(cfg.codes,v) end
+    local size, cx, cz = src:match("local cellSize, cx, cz = ([%d%.]+), (%-?[%d%.]+), (%-?[%d%.]+)")
+    cfg.size, cfg.cx, cfg.cz = tonumber(size) or 64, tonumber(cx) or 0, tonumber(cz) or 0
+    return cfg
+end
+local server = game:GetService("ServerScriptService")
+local function existing()
+    local module = server:FindFirstChild("BriquePulse")
+    if module and module:IsA("ModuleScript") then return module, parse(module.Source) end
+    return module, nil
+end
+do
+    local module, cfg = existing()
+    if cfg then
+        funnel.Text = cfg.tunnel
+        labels.Text = table.concat(cfg.steps,",")
+        events.Text = table.concat(cfg.codes,",")
+        area.Text = tostring(cfg.size)..", "..tostring(cfg.cx)..", "..tostring(cfg.cz)
+        install.Text = "Mettre à jour les scripts (réglages conservés)"
+        status.Text = "Brique Pulse est déjà installé. Tes réglages ont été relus : vérifie-les puis mets à jour."
+    elseif module then
+        install.Text = "Scripts existants non reconnus"
+        status.Text = "Un script BriquePulse existe mais n’a pas été créé par ce plugin. Aucun remplacement."
+    end
+end
 local preview
 local function add()
     assert(not game:GetService("RunService"):IsRunning(),"Arrête le test avant l’installation.")
-    local server = game:GetService("ServerScriptService")
-    assert(not server:FindFirstChild("BriquePulse") and not server:FindFirstChild("BriqueStart"),"Scripts déjà présents. Aucun remplacement.")
+    local module, old = existing()
+    assert(not module or old,"Script BriquePulse non reconnu. Aucun remplacement.")
     local names, steps, codes = split(funnel.Text), split(labels.Text), split(events.Text)
     assert(#names == 1 and #steps >= 2 and #steps <= 20 and #codes > 0,"Indique un tunnel, 2 à 20 étapes et un événement.")
+    local size, cx, cz = readArea(area.Text)
     local parts = {"local tunnel = "..string.format("%q",names[1]),"local steps = {"}
     for _,v in ipairs(steps) do table.insert(parts,string.format("%q,",v)) end
     table.insert(parts,"}\nlocal allowed = {")
     for _,v in ipairs(codes) do table.insert(parts,string.format("[%q]=true,",v)) end
-    table.insert(parts,"}\n")
+    table.insert(parts,"}")
+    table.insert(parts,"local cellSize, cx, cz = "..size..", "..cx..", "..cz.."\n")
     local body = table.concat(parts,"\n")..source
     if preview ~= body then
         preview = body
-        status.Text = "Vérifie les doublons dans ton jeu. Ajout de BriquePulse et BriqueStart dans ServerScriptService, avec 9 noms d’événements possibles."
-        install.Text = "Confirmer l’ajout au jeu ouvert"
+        status.Text = module and "Le module BriquePulse sera remplacé par la nouvelle version avec ces réglages. Tes appels Pulse.* restent valables. Annulable avec Ctrl+Z."
+            or "Vérifie les doublons dans ton jeu. Ajout de BriquePulse et BriqueStart dans ServerScriptService, avec 9 noms d’événements possibles."
+        install.Text = module and "Confirmer la mise à jour" or "Confirmer l’ajout au jeu ouvert"
         return
     end
-    local module = Instance.new("ModuleScript")
-    module.Name = "BriquePulse"
-    module.Source = body
-    local boot = Instance.new("Script")
-    boot.Name = "BriqueStart"
-    boot.Source = 'require(script.Parent:WaitForChild("BriquePulse"))'
     local history = game:GetService("ChangeHistoryService")
-    local rec = history:TryBeginRecording("BriquePulseInstall","Ajouter Brique Pulse")
+    local rec = history:TryBeginRecording("BriquePulseInstall",module and "Mettre à jour Brique Pulse" or "Ajouter Brique Pulse")
     assert(rec,"Historique Studio occupé.")
-    module.Parent = server
-    boot.Parent = server
-    history:FinishRecording(rec,Enum.FinishRecordingOperation.Commit)
-    status.Text = "Scripts ajoutés. Relie les étapes aux actions du joueur avant de publier."
-    example.Text = 'local Pulse = require(game.ServerScriptService.BriquePulse)\nPulse.Step(player, 1)\nPulse.Event(player, "'..codes[1]..'")\nPulse.Offer(player, "'..codes[#codes]..'")\nPulse.Purchase(player, "'..codes[#codes]..'")\nlocal arm = Pulse.Variant(player)\nPulse.Success(player)'
-    install.Text = "Installation terminée"
+    local ok, err = pcall(function()
+        if module then
+            module.Source = body
+        else
+            module = Instance.new("ModuleScript")
+            module.Name = "BriquePulse"
+            module.Source = body
+            module.Parent = server
+        end
+        if not server:FindFirstChild("BriqueStart") then
+            local boot = Instance.new("Script")
+            boot.Name = "BriqueStart"
+            boot.Source = 'require(script.Parent:WaitForChild("BriquePulse"))'
+            boot.Parent = server
+        end
+    end)
+    history:FinishRecording(rec,ok and Enum.FinishRecordingOperation.Commit or Enum.FinishRecordingOperation.Cancel)
+    assert(ok,err)
+    preview = nil
+    status.Text = old and "Scripts mis à jour. Publie le jeu pour appliquer la nouvelle version." or "Scripts ajoutés. Relie les étapes aux actions du joueur avant de publier."
+    example.Text = 'local Pulse = require(game.ServerScriptService.BriquePulse)\nPulse.Step(player, 1)\nPulse.Event(player, "'..codes[1]..'")\nPulse.Offer(player, "'..codes[#codes]..'")\nPulse.Purchase(player, "'..codes[#codes]..'")\n-- Achats de passes et produits : suivis automatiquement'
+    install.Text = old and "Mise à jour terminée" or "Installation terminée"
 end
 install.Activated:Connect(function()
     local ok,err = pcall(add)

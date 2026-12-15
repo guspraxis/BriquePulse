@@ -39,8 +39,9 @@ public partial class Pulse {
   #endif
  }
 
- void Alert(string title,string text){
-  if(demo)return;
+ // Heures calmes (22 h – 8 h, si activées) : seules les alertes urgentes passent.
+ void Alert(string title,string text,bool urgent=false){
+  if(demo||(!urgent&&QuietNow()))return;
   var subject=game!=null&&!String.IsNullOrEmpty(game.name)?game.name:"Univers "+id;
   Toast("Brique Pulse • "+title,subject+"\n"+text);
   #if !TEST
@@ -64,7 +65,9 @@ public partial class Pulse {
   if(demo||DateTime.UtcNow-liveAlertAt<TimeSpan.FromMinutes(30))return;
   var text=LiveDrop(pulses);
   if(text==null)return;
-  liveAlertAt=DateTime.UtcNow;Alert("Chute de joueurs",text);}
+  var prior=pulses.Where(t=>t.stamp<=pulses.Last().stamp.AddMinutes(-10)&&t.stamp>=pulses.Last().stamp.AddMinutes(-60)).Select(t=>t.value).ToList();
+  bool severe=prior.Count>0&&pulses.Last().value<=Median(prior)*.5;
+  liveAlertAt=DateTime.UtcNow;Alert(severe?"Chute grave de joueurs":"Chute de joueurs",text,severe);}
 
  static string GoalTag(Goal g){return g.metric+(g.lower?"≤":"≥")+g.target.ToString(CultureInfo.InvariantCulture);}
 
@@ -102,6 +105,12 @@ public partial class Pulse {
   v.Children.Add(T("Adresse du webhook Discord",14,white,true));v.Children.Add(Gap(6));
   v.Children.Add(Row(input,H(Gap(6),save)));v.Children.Add(Gap(8));
   v.Children.Add(H(test,Gap(6),remove));v.Children.Add(msg);v.Children.Add(Gap(8));
+  Func<string,string,CheckBox> option=(name,label)=>{
+   var c=new CheckBox{IsChecked=Setting(name),Content=T(label,14,white),Margin=new Thickness(0,4,0,4)};
+   c.Click+=delegate{SetSetting(name,c.IsChecked==true);};return c;};
+  v.Children.Add(option("quiet-hours","Heures calmes de 22 h à 8 h : seules les chutes graves (−50 %) sont signalées"));
+  v.Children.Add(option("discord-summary","Résumé quotidien sur Discord, à partir de 8 h, quand Brique Pulse est ouvert"));
+  v.Children.Add(Gap(8));
   v.Children.Add(T("Le message contient le nom du jeu et les chiffres de l’alerte. L’adresse du webhook est chiffrée sur ce PC : garde-la privée, elle permet d’écrire sur ton salon.",12,muted));
   return Box(v);}
 

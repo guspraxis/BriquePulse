@@ -31,6 +31,8 @@ public partial class Pulse {
  public List<string> completed=new List<string>();
  public List<Layout> boards=new List<Layout>();
  public List<string> reached=new List<string>();
+ public Dictionary<string,double> hourly=new Dictionary<string,double>();
+ public Dictionary<string,int> hourlyN=new Dictionary<string,int>();
  public int board;
 }
  Desk desk;
@@ -51,7 +53,7 @@ public partial class Pulse {
  desk=new Desk();
  if(demo){desk.goals.Add(new Goal{metric=12,target=500});desk.goals.Add(new Goal{metric=3,target=25});
  desk.actions.Add("Tester un tutoriel plus court et suivre la rétention J1.");
- desk.builds.Add(new Milestone{date=DateKey(change),label="Version 42",note="Tutoriel simplifié · exemple"});}}
+ desk.builds.Add(new Milestone{date=DateKey(change),label="Version 42",note="Tutoriel simplifié · exemple"});DemoPeaks();}}
  if(desk.boards.Count==0)desk.boards.Add(DefaultBoard());
  if(demo&&pulses.Count==0){
  hourLines.Add("Exemple • 635 entrées, 421 départs en zone, 152 événements");
@@ -75,7 +77,7 @@ public partial class Pulse {
  else if(found.inferred&&String.CompareOrdinal(date,found.date)<0)found.date=date;}
  foreach(var k in desk.history.Keys.Where(k=>String.CompareOrdinal(k.Substring(0,10),DateKey(DateTime.UtcNow.AddDays(-365)))<0).ToArray())desk.history.Remove(k);
  if(PrivateGame()&&metrics[0].points.Count>0)desk.reports[DateKey(DateTime.UtcNow)]=LocalReport();
- TrimReports();StoreDesk();CheckGoals();RunDay();}
+ TrimReports();StoreDesk();CheckGoals();MorningSummary();WeeklyReport();RunDay();}
  void TrimReports(){
  foreach(var day in desk.reports.Keys.OrderByDescending(x=>x).Skip(90).ToArray())desk.reports.Remove(day);}
  string GoalName(int i){return i==12?"Joueurs en ligne":metrics[i].label;}
@@ -152,7 +154,7 @@ public partial class Pulse {
  return (await Fetch<Fleet>("https://games.roblox.com/v1/games/"+place+"/servers/Public?limit=100","",ct)).data??new Instance[0];}
  async Task Observe(CancellationToken ct){
  if(game!=null&&warning==""&&game.playing.HasValue){
- if(pulses.Count==0||(last-pulses.Last().stamp).TotalSeconds>5)pulses.Add(new Tick{stamp=last,value=game.playing.Value});
+ if(pulses.Count==0||(last-pulses.Last().stamp).TotalSeconds>5){pulses.Add(new Tick{stamp=last,value=game.playing.Value});RecordHour(game.playing.Value);}
  pulses.RemoveAll(x=>x.stamp<last.AddHours(-1));}
  if(game!=null&&game.rootPlaceId>0&&DateTime.UtcNow-serverAt>TimeSpan.FromSeconds(50)){
  try{var data=await GetFleet(game.rootPlaceId,ct);ct.ThrowIfCancellationRequested();
@@ -188,7 +190,7 @@ public partial class Pulse {
  v.Children.Add(T(Timing(),14,blue));v.Children.Add(Gap());
  if(PrivateGame()){v.Children.Add(Gap());v.Children.Add(Listing("Plugin   ·   dernière heure disponible par événement",hourLines,"Aucun relevé horaire du plugin sur 24 h."));v.Children.Add(Gap());}
  v.Children.Add(Tiles(Compact()?1:2,Listing("Variation nette   ·   heure locale",Movement(),"En attente du prochain relevé"),Listing("Charge   /   FPS   /   latence",servers.Select(ServerLine))));
- v.Children.Add(Gap());v.Children.Add(Listing("Codes d’erreur   ·   7 jours",Lines("BPError")));return v;}
+ v.Children.Add(Gap());v.Children.Add(Listing("Codes d’erreur   ·   7 jours",Lines("BPError")));v.Children.Add(Gap());v.Children.Add(PeakView());return v;}
  string Timing(){
  return "Occupation observée   "+servers.Sum(s=>s.playing)+" / "+servers.Sum(s=>s.maxPlayers)+"   •   Variation nette sans identification des joueurs."; }
  void ShareIfActive(){if(channel!=null)try{PublishShare();}catch{StopSharing();storageProblem="Partage interrompu. Vérifie le stockage local.";}}

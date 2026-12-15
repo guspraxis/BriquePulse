@@ -17,6 +17,19 @@ jobs:
       - name: Compiler Brique Pulse
         shell: powershell
         run: ./Compiler.ps1; if ($LASTEXITCODE) { exit 1 }
+      - name: Autotests (vues, analyses, stockage, connexion)
+        shell: powershell
+        run: |
+          ./Compiler.ps1 -Test; if ($LASTEXITCODE) { exit 1 }
+          & .\work\BriquePulseTest.exe | Write-Output
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Conserver les captures des pages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-autotest
+          path: work/*.png
+          retention-days: 7
       - name: Compiler l'installateur
         shell: powershell
         run: ./Setup.ps1 -SkipVerify; if ($LASTEXITCODE) { exit 1 }

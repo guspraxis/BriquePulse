@@ -18,8 +18,9 @@ public partial class Pulse {
   public string name,shift;
   public double week,prev,users=-1,reach=-1,perPlayer=-1,sum=-1,unique=-1;
   public Dictionary<string,double> platforms=new Dictionary<string,double>();
-  // Un compteur sans valeur vaut 1 par déclenchement : la somme n’apporte rien de plus que le nombre.
-  public bool HasValue{get{return sum>=0&&Math.Abs(sum-week)>.5;}}
+  // Un compteur sans valeur vaut 1 par déclenchement : sa somme égale le nombre de déclenchements.
+  // Tolérance de 5 % : la somme et les comptes quotidiens ne couvrent pas toujours exactement les mêmes jours.
+  public bool HasValue{get{return sum>=0&&(week>0?Math.Abs(sum/week-1)>.05:sum>.5);}}
   public bool drop;
   public List<PointData> daily=new List<PointData>(),people=new List<PointData>();
  }

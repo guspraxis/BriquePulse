@@ -117,6 +117,8 @@ public partial class Pulse {
    if(c.Item1=="IsNewUser")v*=metric=="AverageSessionLengthMinutes"?(c.Item2=="true"?.5:1.5):(c.Item2=="true"?.3:.7);
    if(c.Item1=="FlowType"&&c.Item2=="Sink")v*=.45;
    if(c.Item1=="SessionTimeBucket"&&c.Item2=="0-1 min")v*=2;}
+  // Somme des valeurs sur 7 jours : égale au nombre de déclenchements pour un compteur, 25 par pièce ramassée.
+  if(metric=="CustomEventSumValue")v*=7*(combo.Any(c=>c.Item2=="CoinsCollected")?25:1);
   return Math.Round(v*(1+.05*Math.Sin(day*.7)),metric.Contains("Retention")||metric.Contains("CVR")?4:1);}
 
  static string FakeMetric(Dictionary<string,object> q,JavaScriptSerializer js){
@@ -182,6 +184,7 @@ public partial class Pulse {
    expect(win.eventStats.Count==3,"événements : "+win.eventStats.Count+" au lieu de 3");
    var coins=win.eventStats.FirstOrDefault(s=>s.name=="CoinsCollected");
    expect(coins!=null&&coins.platforms.Count==3,"répartition par appareil absente");
+   expect(coins!=null&&coins.HasValue&&win.eventStats.Count(s=>s.HasValue)==1,"valeurs : seul CoinsCollected doit avoir une valeur");
    expect(win.nativeEvents.SequenceEqual(new[]{"DailyLogin","ShopVisit"}),"autres événements : "+String.Join(",",win.nativeEvents));
    expect(win.economies.Count==2,"monnaies : "+win.economies.Count);
    if(win.economies.Count>0){

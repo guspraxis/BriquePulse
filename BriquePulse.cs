@@ -532,9 +532,8 @@ public partial class Pulse : Window {
  win.page=17;win.eventPick="QuestCompleted";win.Draw();
  for(int part=1;part<=3;part++){
  var root=win.scroll;root.Measure(new Size(1080,810));root.Arrange(new Rect(0,0,1080,810));root.UpdateLayout();
- root.ScrollToVerticalOffset(part*700);root.UpdateLayout();app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+ var inner=Elements(root).OfType<ScrollViewer>().Where(x=>x!=root).OrderByDescending(x=>x.ExtentHeight).First();inner.ScrollToVerticalOffset(part*700);root.UpdateLayout();app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
  var shot=new RenderTargetBitmap(1080,810,96,96,PixelFormats.Pbgra32);shot.Render(root);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(shot));using(var f=File.Create("work/page17-"+part+".png"))png.Save(f);}
- win.scroll.ScrollToTop();
  win.ClickLabel("Ajouter l’étape");if(win.funnelDraft.Count!=1)throw new Exception("event funnel draft");win.funnelDraft.Clear();
  win.page=12;win.Draw();win.ClickLabel("Personnaliser");win.ClickLabel("+ Vue");win.ClickLabel("Terminer");
  if(win.desk.boards.Count<2)throw new Exception("views");

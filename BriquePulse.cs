@@ -59,15 +59,19 @@ public partial class Pulse : Window {
  static readonly HttpClient http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate}){Timeout=TimeSpan.FromSeconds(18)};
  static string Stamp(DateTime t){return t.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",CultureInfo.InvariantCulture);}
  static async Task<A> Fetch<A>(string url,string key,CancellationToken ct,string body=null){
+ #if TEST
+ if(fake!=null){var reply=fake(url,body);await Task.Yield();ct.ThrowIfCancellationRequested();Refuse(reply.StartsWith("HTTP ")?Int32.Parse(reply.Substring(5,3)):200);return new JavaScriptSerializer().Deserialize<A>(reply);}
+ #endif
  using(var req=new HttpRequestMessage(body==null?HttpMethod.Get:HttpMethod.Post,url)){
  if(key.StartsWith("oauth/"))req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",await Bearer(key,ct));
  else if(key!="")req.Headers.Add("x-api-key",key);
  if(body!=null)req.Content=new StringContent(body,Encoding.UTF8,"application/json");
  using(var res=await http.SendAsync(req,ct)){
- int n=(int)res.StatusCode;
- if(n<200||n>=300)throw new ApplicationException(n==401||n==403?"Accès refusé. Vérifie la clé, l’univers, les IP autorisées et universe.analytics:read.":n==429?"Limite Roblox atteinte. Réessaie plus tard.":"Roblox HTTP "+n+" · vérifie l’univers et les autorisations.");
+ Refuse((int)res.StatusCode);
  return new JavaScriptSerializer().Deserialize<A>(await res.Content.ReadAsStringAsync());
  }}}
+ static void Refuse(int n){
+ if(n<200||n>=300)throw new ApplicationException(n==401||n==403?"Accès refusé. Vérifie la clé, l’univers, les IP autorisées et universe.analytics:read.":n==429?"Limite Roblox atteinte. Réessaie plus tard.":"Roblox HTTP "+n+" · vérifie l’univers et les autorisations.");}
  static async Task<List<Series>> Query(string id,string key,Metric m,CancellationToken ct){
  bool minute=m.code=="PeakConcurrentPlayers";
  var end=DateTime.UtcNow;
@@ -583,6 +587,18 @@ public partial class Pulse : Window {
  win.ClickLabel("Retour");win.ClickLabel("Explorer");
  if(LinkPart("https://www.roblox.com/fr/games/123456/title")!="123456"||LinkPart("https://other.invalid/games/123456")!="")throw new Exception("link");
  Console.WriteLine("21 views, history, agent, goals, MCP, wizard, snapshot and funnels OK");
+ SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+ int clicked,visited;
+ var clickProblems=ClickEverything(win,app,out clicked,out visited);
+ Console.WriteLine("Boutons cliqués : "+clicked+" sur "+visited+" pages");
+ lock(closedDialogs)foreach(var d in closedDialogs.Distinct())Console.WriteLine("  dialogue fermé automatiquement : "+d);
+ foreach(var p in clickProblems)Console.WriteLine("  PROBLÈME clic : "+p);
+ var simProblems=SimulatedRoblox(win,app);
+ Console.WriteLine("API Roblox simulée : "+fakeLog.Count+" requêtes");
+ foreach(var u in fakeLog.Select(x=>x.Split('?')[0]).GroupBy(x=>x).OrderByDescending(x=>x.Count()))Console.WriteLine("  "+u.Count()+" × "+u.Key);
+ foreach(var p in simProblems)Console.WriteLine("  PROBLÈME simulation : "+p);
+ if(clickProblems.Count+simProblems.Count>0)throw new Exception((clickProblems.Count+simProblems.Count)+" problème(s) dans l’autotest approfondi");
+ Console.WriteLine("Clics et API simulée OK");
  if(args.Contains("check")){
  Console.WriteLine(CodexPath()!=null?"CLI detected":"CLI absent");
  var task=Task.Run(()=>RunAgent("login status",null,CancellationToken.None));

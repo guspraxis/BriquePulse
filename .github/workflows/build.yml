@@ -12,6 +12,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Compiler Brique Pulse
@@ -23,6 +24,17 @@ jobs:
           ./Compiler.ps1 -Test; if ($LASTEXITCODE) { exit 1 }
           & .\work\BriquePulseTest.exe | Write-Output
           if ($LASTEXITCODE) { exit 1 }
+      - name: Apercu temporaire
+        if: always()
+        shell: powershell
+        run: |
+          foreach ($f in @("sim-0","sim-17","sim-18","sim-19","sim-20")) {
+            if (-not (Test-Path "work/$f.png")) { continue }
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("work/$f.png"))
+            Write-Output "BEGIN $f"
+            for ($i = 0; $i -lt $b.Length; $i += 3000) { Write-Output ("B64 " + $b.Substring($i, [Math]::Min(3000, $b.Length - $i))) }
+            Write-Output "END $f"
+          }
       - name: Conserver les captures des pages
         if: always()
         uses: actions/upload-artifact@v4
@@ -41,3 +53,12 @@ jobs:
             BriquePulse.exe
             BriqueSetup.exe
           retention-days: 7
+
+  module-lua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Lua 5.4
+        run: sudo apt-get install -y lua5.4
+      - name: Tester le module du jeu avec un faux Roblox
+        run: lua5.4 TestModule.lua BriqueStudio.lua

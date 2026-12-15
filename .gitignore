@@ -31,3 +31,5 @@
 !/Events.cs
 !/Stats.cs
 !/Ease.cs
+!/Simulation.cs
+!/TestModule.lua

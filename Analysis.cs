@@ -109,7 +109,7 @@ public partial class Pulse {
  for(int i=0;i<8;i++){grid.RowDefinitions.Add(new RowDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition());}
  for(int z=0;z<8;z++)for(int x=0;x<8;x++){
  double n;bool found=data.TryGetValue(x+"_"+z,out n);
- var c=code=="BPExit"?Color.FromRgb(255,123,83):Color.FromRgb(70,152,255);
+ var c=code=="BPExit"?C(accent):C(blue);
  var cell=new Border{Margin=new Thickness(2),Height=36,CornerRadius=new CornerRadius(5),Background=found?new SolidColorBrush(c){Opacity=.12+.88*Math.Sqrt(n/max)}:B(bg),ToolTip=CellTip(x,z)};
  Grid.SetRow(cell,z);Grid.SetColumn(cell,x);grid.Children.Add(cell);}
  return Box(V(T(title,17,white,true),Gap(),grid,Gap(),T("Maximum   "+Num(max)+"    ·    survole une case",12,muted)));}

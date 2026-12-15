@@ -32,13 +32,13 @@ public class Metric {
  public Metric(string c,string l,string u="",string d=null){code=c;label=l;unit=u;dim=d;}
 }
 public partial class Pulse : Window {
- const string bg="#101116",panel="#191C24",edge="#2B303D",white="#F5F6FA",muted="#A1A9BD",blue="#60A6FF",green="#4BD5A0",orange="#FF9657",red="#FF778B";
+ const string bg="#131211",panel="#1B1A18",edge="#2D2A27",white="#ECE8E1",muted="#9C968D",blue="#7FA9D9",green="#7CC49A",orange="#E3A15A",red="#E5796C";
  static Brush B(string s){return (Brush)new BrushConverter().ConvertFromString(s);}
  static TextBlock T(string s,double n=14,string c=white,bool bold=false){
  return new TextBlock{Text=s,Foreground=B(c),FontSize=n,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap};}
  static StackPanel V(params UIElement[] es){var p=new StackPanel();foreach(var e in es)p.Children.Add(e);return p;}
  static StackPanel H(params UIElement[] es){var p=V(es);p.Orientation=Orientation.Horizontal;p.VerticalAlignment=VerticalAlignment.Center;return p;}
- static Border Box(UIElement e,double pad=18,string color=panel,double radius=12){
+ static Border Box(UIElement e,double pad=18,string color=panel,double radius=8){
  return new Border{Child=e,Padding=new Thickness(pad),CornerRadius=new CornerRadius(radius),Background=B(color),BorderBrush=B(edge),BorderThickness=new Thickness(1)};}
  static Border Gap(double h=14){return new Border{Height=h,Width=h};}
  static Grid Row(UIElement a,UIElement b){var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});g.Children.Add(a);Grid.SetColumn(b,1);g.Children.Add(b);return g;}
@@ -47,9 +47,8 @@ public partial class Pulse : Window {
  for(int i=0;i<cols;i++)g.ColumnDefinitions.Add(new ColumnDefinition());
  for(int i=0;i<es.Length;i++){if(i%cols==0)g.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});var e=es[i];e.Margin=new Thickness(6);Grid.SetRow(e,i/cols);Grid.SetColumn(e,i%cols);g.Children.Add(e);}return g;}
  static Button Btn(string label,Action act,bool on=false){
- var b=new Button{Content=T(label,13,on?bg:white,true),Background=B(on?white:"#252936"),Padding=new Thickness(15,9,15,9),Cursor=System.Windows.Input.Cursors.Hand};
- var f=new FrameworkElementFactory(typeof(Border));f.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));f.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));f.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));f.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
- b.Template=new ControlTemplate(typeof(Button)){VisualTree=f};b.MouseEnter+=delegate{b.Opacity=.79;};b.MouseLeave+=delegate{b.Opacity=1;};b.Click+=delegate{act();};return b;}
+ var b=new Button{Content=T(label,13,on?"#FFF6F0":white,true),Background=B(on?accent:raised),BorderBrush=B(on?accent:edge),Padding=new Thickness(14,8,14,8),Cursor=System.Windows.Input.Cursors.Hand,Template=Flat(6,new Thickness(1))};
+ var idle=b.Background;b.MouseEnter+=delegate{b.Background=B(on?"#E3734D":"#2B2926");};b.MouseLeave+=delegate{b.Background=idle;};b.Click+=delegate{act();};return b;}
  static void Link(string url){
  #if TEST
  if(url.StartsWith("https:"))return;
@@ -100,9 +99,9 @@ public partial class Pulse : Window {
  CancellationTokenSource session=new CancellationTokenSource();
  DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
  ScrollViewer scroll=new ScrollViewer{HorizontalContentAlignment=HorizontalAlignment.Stretch,Background=B(bg),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
- static FrameworkElement Brand(){return H(T("◩",30,orange,true),Gap(9),T("Brique",21,white,true),T("  Pulse",21,orange,true));}
+ static FrameworkElement Brand(){return Logo();}
  public Pulse(){
- Title="Brique Pulse   •   Analytics Roblox";Width=1210;Height=840;MinWidth=920;MinHeight=660;WindowStartupLocation=WindowStartupLocation.CenterScreen;Background=B(bg);FontFamily=new FontFamily("Segoe UI");var layout=new DockPanel();DockPanel.SetDock(side,Dock.Right);layout.Children.Add(side);layout.Children.Add(scroll);Content=layout;
+ Title="Brique Pulse   •   Analytics Roblox";Width=1210;Height=840;MinWidth=920;MinHeight=660;WindowStartupLocation=WindowStartupLocation.CenterScreen;Background=B(bg);FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI");var layout=new DockPanel();DockPanel.SetDock(side,Dock.Right);layout.Children.Add(side);layout.Children.Add(scroll);Content=layout;
  SizeChanged+=delegate{side.Width=Math.Min(440,ActualWidth*.42);};
  PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.K&&System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control){QuickSearch();e.Handled=true;return;}if(e.Key==System.Windows.Input.Key.F11||(full&&e.Key==System.Windows.Input.Key.Escape)){Fullscreen();e.Handled=true;}};
  timer.Tick+=delegate{if(demo){ShareIfActive();RunDay();}else Refresh();};Closed+=delegate{if(flow!=null)flow.Cancel();if(tray!=null)tray.Dispose();StopSharing();timer.Stop();session.Cancel();key="";};Login();Loaded+=CheckRelease;}
@@ -182,10 +181,10 @@ public partial class Pulse : Window {
  double min=small?pts.Min(p=>p.value.Value)*.95:0;
  if(!small)for(int i=0;i<5;i++){
  double y=y0+dy*i/4;
- canvas.Children.Add(new Line{X1=x0,X2=w,Y1=y,Y2=y,Stroke=B(edge)});
+ canvas.Children.Add(new Line{X1=x0,X2=w,Y1=y,Y2=y,Stroke=B(edge),StrokeDashArray=new DoubleCollection{2,4}});
  var t=T((max*(1-i/4.0)*(m.unit==" %"?100:1)).ToString("#,##0.##")+(m.unit==" %"?" %":""),11,muted);Canvas.SetTop(t,y-8);canvas.Children.Add(t);}
- var line=new Polyline{Stroke=B(blue),StrokeThickness=2,StrokeLineJoin=PenLineJoin.Round};
- var fill=new Polygon{Fill=new LinearGradientBrush(Color.FromArgb(65,70,153,255),Color.FromArgb(0,70,153,255),90)};canvas.Children.Add(fill);canvas.Children.Add(line);
+ var line=new Polyline{Stroke=B(blue),StrokeThickness=small?1.5:1.8,StrokeLineJoin=PenLineJoin.Round};
+ var fill=new Polygon{Fill=new SolidColorBrush(C(blue)){Opacity=small?.07:.09}};canvas.Children.Add(fill);canvas.Children.Add(line);
  double span=(pts.Last().time-pts.First().time).TotalSeconds;
  fill.Points.Add(new Point(x0,y0+dy));
  for(int i=0;i<pts.Count;i++){
@@ -193,20 +192,21 @@ public partial class Pulse : Window {
  line.Points.Add(new Point(x,y));fill.Points.Add(new Point(x,y));
  if(!small||i==pts.Count-1){
  double r=i==pts.Count-1?4:2.5;
- var dot=new Ellipse{Width=r*2,Height=r*2,Fill=B(blue)};Canvas.SetLeft(dot,x-r);Canvas.SetTop(dot,y-r);canvas.Children.Add(dot);
+ if(i==pts.Count-1){var dot=new Ellipse{Width=r*2,Height=r*2,Fill=B(panel),Stroke=B(blue),StrokeThickness=2};Canvas.SetLeft(dot,x-r);Canvas.SetTop(dot,y-r);canvas.Children.Add(dot);}
  if(!small){
  var hit=new Border{Width=Math.Max(7,dx/pts.Count),Height=h-22,Background=Brushes.Transparent,ToolTip=p.time.ToString("dd/MM HH:mm")+" UTC  ·  "+Format(p,m)};Canvas.SetLeft(hit,x-hit.Width/2);ToolTipService.SetInitialShowDelay(hit,0);canvas.Children.Add(hit);
  if(i%Math.Max(1,(int)Math.Ceiling(pts.Count/7.0))==0){var t=T(p.time.ToString(m==live?"HH:mm":"dd/MM"),11,muted);Canvas.SetLeft(t,x-15);Canvas.SetTop(t,h-18);canvas.Children.Add(t);}}}}
  fill.Points.Add(new Point(line.Points.Last().X,y0+dy));};
  return canvas;}
  Border Card(Metric m,int idx){
- var list=Range(m);var p=list.LastOrDefault();var delta=T("",12,muted);
- if(list.Count>=2){var old=list[list.Count-2];if(old.value>0&&p.time-old.time==TimeSpan.FromDays(1)){double d=(p.value.Value/old.value.Value-1)*100;delta=T(d.ToString("+0.#;-0.#;0")+" %",13,d<0?red:green,true);delta.ToolTip="Évolution par rapport à la veille";}}
- var box=Box(V(Row(T(m.label,14,muted),T("↗",16,muted)),Gap(6),Row(T(Format(p,m),26,white,true),delta),Gap(9),Plot(m,true),Gap(7),T(p==null?"—":Day(p)+"  ·  UTC",11,muted)),17,idx==selected?"#202D41":panel);
+ var list=Range(m);var p=list.LastOrDefault();FrameworkElement delta=T("",12,muted);
+ if(list.Count>=2){var old=list[list.Count-2];if(old.value>0&&p.time-old.time==TimeSpan.FromDays(1)){double d=(p.value.Value/old.value.Value-1)*100;bool bad=m.code=="ClientCrashCount"?d>0:d<0;delta=Pill(d.ToString("+0.#;-0.#;0")+" %",bad?red:green);delta.ToolTip="Évolution par rapport à la veille";}}
+ var box=Box(V(Caption(m.label),Gap(8),Row(Big(Format(p,m),26),delta),Gap(10),Plot(m,true),Gap(8),T(p==null?"—":Day(p)+"  ·  UTC",11,muted)),17);
+ if(idx==selected)box.BorderBrush=B(accent);
  box.Cursor=System.Windows.Input.Cursors.Hand;box.MouseLeftButtonUp+=delegate{selected=idx;Draw();scroll.ScrollToTop();};return box;}
  FrameworkElement Chart(Metric m){
  var p=Range(m).LastOrDefault();
- return Box(V(Row(T(m.label,17,white,true),T(p==null?"":Format(p,m)+"   ·   "+p.time.ToString(m==live?"HH:mm:ss":"dd MMM")+" UTC",15,blue,true)),Gap(16),Plot(m),Gap(9),T(m==live?(key==""?"Relevés de cette session  ·  60 dernières minutes":"Open Cloud  ·  maximum par minute sur la dernière heure"):Lag(m)>0?"Date de première visite  ·  cohortes ayant atteint J"+Lag(m)+" en UTC":"Derniers jours UTC terminés  ·  survole la courbe pour lire les valeurs",12,muted)),21);}
+ return Box(V(Row(T(m.label,16,white,true),p==null?(UIElement)Gap(1):H(Big(Format(p,m),20),T("    "+p.time.ToString(m==live?"HH:mm:ss":"dd MMM")+" UTC",12,muted))),Gap(16),Plot(m),Gap(9),T(m==live?(key==""?"Relevés de cette session  ·  60 dernières minutes":"Open Cloud  ·  maximum par minute sur la dernière heure"):Lag(m)>0?"Date de première visite  ·  cohortes ayant atteint J"+Lag(m)+" en UTC":"Derniers jours UTC terminés  ·  survole la courbe pour lire les valeurs",12,muted)),21);}
  static string Label(Series s){var d=s.breakdowns.FirstOrDefault();return d==null?"":d.displayValue??d.value;}
  FrameworkElement Ranking(Metric m){
  var rows=m.groups.SelectMany(s=>s.dataPoints.Select(p=>new{p,s})).Where(x=>x.p.time>=DateTime.UtcNow.Date.AddDays(-days)).ToList();
@@ -226,7 +226,7 @@ public partial class Pulse : Window {
  var s=rows.FirstOrDefault(x=>x.breakdowns[0].value==j.ToString());
  var p=s==null?null:s.dataPoints.FirstOrDefault(x=>x.time.Date==date);
  var cell=Box(T(i==0?"J"+j:Format(p,m),13,white,true),8,bg,6);
- if(i>0&&p!=null)cell.Background=new SolidColorBrush(Color.FromRgb(32,(byte)(52+Math.Min(79,p.value.Value*260)),(byte)(90+Math.Min(154,p.value.Value*520))));
+ if(i>0&&p!=null)cell.Background=new SolidColorBrush(C(blue)){Opacity=.12+Math.Min(.78,p.value.Value*2.6)};
  els.Add(cell);}
  v.Children.Add(Tiles(8,els.ToArray()));v.Children.Add(Gap(6));}
  return Box(v);}
@@ -236,10 +236,10 @@ public partial class Pulse : Window {
  Draw();}
  void Draw(){
  Enter();inDashboard=true;
- var main=V(Row(T(channel==null?"BRIQUE   /   3.1":"●   MCP ACTIF",11,channel==null?muted:green,true),H(Btn("✦  Assistant",OpenAssistant,true),Gap(6),ExportButton(),Gap(6),Btn("Changer de jeu",Login))),Gap(16));
+ var main=V(Row(channel==null?(UIElement)Caption("Brique Pulse   ·   "+version):Pill("Serveur MCP actif",green),H(Btn("Assistant",OpenAssistant,true),Gap(6),ExportButton(),Gap(6),Btn("Changer de jeu",Login))),Gap(18));
  main.MaxWidth=1350;main.Margin=new Thickness(18,18,18,30);
  var title=T(game==null?"Univers "+id:game.name,26,white,true);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
- main.Children.Add(Row(title,T(demo?"●   DÉMO   /   DONNÉES FICTIVES":key==""?"●   SUIVI PUBLIC":"●   OPEN CLOUD",13,demo?orange:green,true)));
+ main.Children.Add(Row(title,Pill(demo?"Démo · données fictives":key==""?"Suivi public":"Statistiques privées",demo?orange:green)));
  main.Children.Add(Gap(6));main.Children.Add(T(demo?"Aperçu hors connexion":(last==DateTime.MinValue?"Synchronisation…":"Dernière vérification à "+last.ToLocalTime().ToString("HH:mm:ss"))+"   ·   actualisation 30 s   "+notice,13,muted));
  if(storageProblem!="")main.Children.Add(T(storageProblem,13,red));
  if(warning!="")main.Children.Add(T(warning,13,red));
@@ -249,7 +249,7 @@ public partial class Pulse : Window {
  if(page==0){
  var now=live.points.LastOrDefault();
  var items=new List<FrameworkElement>();
- Action<string,string,string> stat=(l,val,c)=>items.Add(Box(V(T(l,13,muted),Gap(5),T(val,26,c,true))));
+ Action<string,string,string> stat=(l,val,c)=>items.Add(Box(V(Caption(l),Gap(8),Big(val,28,white))));
  stat(live.label,Format(now,live),blue);stat("Pic observé sur 1 h",now==null?"—":Num(live.points.Max(p=>p.value.Value)),white);
  if(game!=null){if(key!="")stat("Joueurs en ligne",game.playing.HasValue?Num(game.playing.Value):"—",green);stat("Visites cumulées",game.visits.HasValue?Num(game.visits.Value):"—",white);stat("Favoris",game.favoritedCount.HasValue?Num(game.favoritedCount.Value):"—",white);}
  main.Children.Add(Tiles(Compact()?2:items.Count,items.ToArray()));main.Children.Add(Gap());main.Children.Add(Chart(live));main.Children.Add(Gap());
@@ -272,12 +272,12 @@ public partial class Pulse : Window {
  Shell(main);}
  Button ExportButton(){
  Button b=null;
- b=Btn("Exporter   ▾",()=>{
+ b=Btn("Exporter",()=>{
   var m=new ContextMenu{PlacementTarget=b,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
   var report=new MenuItem{Header="Rapport à partager (page web, imprimable en PDF)"};report.Click+=delegate{ExportReport();};
   var csv=new MenuItem{Header="Données brutes (CSV pour Excel)"};csv.Click+=delegate{Export();};
   var weekly=new MenuItem{Header=String.IsNullOrEmpty(Recall<string>("report-folder"))?"Rapport automatique chaque semaine…":"Rapport automatique : activé (modifier)"};weekly.Click+=delegate{ChooseReportFolder();};
-  m.Items.Add(report);m.Items.Add(csv);m.Items.Add(new Separator());m.Items.Add(weekly);m.IsOpen=true;});
+  m.Items.Add(report);m.Items.Add(csv);m.Items.Add(new Separator());m.Items.Add(weekly);Dark(m);m.IsOpen=true;});
  b.ToolTip="Rapport ou données brutes";return b;}
  void Export(){
  var d=new Microsoft.Win32.SaveFileDialog{FileName="Brique-"+(demo?"demo":id)+".csv",Filter="CSV|*.csv"};
@@ -464,7 +464,7 @@ public partial class Pulse : Window {
  body.Children.Add(new TextBox{Text=prompt,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,Background=B(panel),Foreground=B(white),Padding=new Thickness(12),VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
  check.Content=body;if(check.ShowDialog()==true)await run(ExecFlags,prompt);
  };
- var header=V(Row(T("✦  Codex",18,orange,true),H(Btn("Effacer",()=>{memory.Clear();log.Children.Clear();persist();}),Gap(6),Btn("×",OpenAssistant))),Gap(8),connect,remember,Gap(8),status);
+ var header=V(Row(T("Codex",18,white,true),H(Btn("Effacer",()=>{memory.Clear();log.Children.Clear();persist();}),Gap(6),Btn("×",OpenAssistant))),Gap(8),connect,remember,Gap(8),status);
  var suggestions=H(Btn("Bilan",()=>input.Text="Classe les 3 priorités par impact et effort."),Gap(5),Btn("Tunnels",()=>input.Text="Où perd-on le plus de joueurs ?"),Gap(5),Btn("Courbe",()=>input.Text="Trace la rétention J1 et commente sa tendance."));
  var footer=V(suggestions,Gap(),input,Gap(),Row(send,stop));
  var dock=new DockPanel{Margin=new Thickness(13)};
@@ -478,7 +478,7 @@ public partial class Pulse : Window {
  yield return item;
  foreach(var sub in Elements(item))yield return sub;}}
  void ClickLabel(string prefix){
- Elements(scroll).OfType<Button>().First(b=>((TextBlock)b.Content).Text.StartsWith(prefix)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+ Elements(scroll).OfType<Button>().First(b=>b.Content is TextBlock&&((TextBlock)b.Content).Text.StartsWith(prefix)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
  #endif
  [STAThread] public static int Main(string[] args){
  ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;

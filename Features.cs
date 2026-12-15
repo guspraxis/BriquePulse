@@ -152,7 +152,7 @@ public partial class Pulse {
    for(int h=0;h<24;h++){
     var value=grid[d,h];
     var cell=new Border{Height=20,Margin=new Thickness(1),CornerRadius=new CornerRadius(3),
-     Background=value.HasValue?(Brush)new SolidColorBrush(Color.FromRgb(70,152,255)){Opacity=.12+.88*value.Value/max}:B(bg),
+     Background=value.HasValue?(Brush)new SolidColorBrush(C(blue)){Opacity=.12+.88*value.Value/max}:B(bg),
      ToolTip=DayNames[d]+" "+h+" h   ·   "+(value.HasValue?Num(Math.Round(value.Value))+" joueurs en moyenne":"pas de relevé")};
     Grid.SetRow(cell,d+1);Grid.SetColumn(cell,h+1);g.Children.Add(cell);}}
   var best=bd<0?"Pas encore de relevé : laisse Brique Pulse ouvert (même réduit) pour remplir la grille.":"Pic habituel : "+DayNames[bd]+" vers "+bh+" h, environ "+Num(Math.Round(max))+" joueurs. Publie tes mises à jour et événements juste avant.";

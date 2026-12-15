@@ -135,13 +135,13 @@ class Setup{
   if(args.Length==1&&args[0]=="--verify")return Verify(Read("BriquePulse.exe"))?0:1;
   if(args.Length==1&&args[0]=="--uninstall")return Uninstall();
   var app=new Application();
-  var win=new Window{Title="Installation de Brique Pulse",Width=540,Height=390,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=new SolidColorBrush(Color.FromRgb(17,21,30)),ResizeMode=ResizeMode.NoResize};
+  var win=new Window{Title="Installation de Brique Pulse",Width=540,Height=390,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=new SolidColorBrush(Color.FromRgb(19,18,17)),ResizeMode=ResizeMode.NoResize};
   var v=new StackPanel{Margin=new Thickness(30)};
   v.Children.Add(new TextBlock{Text="Brique Pulse  /  "+Version,FontSize=29,Foreground=Brushes.White,FontWeight=FontWeights.Bold});
-  v.Children.Add(new TextBlock{Text="Installation pour ton compte Windows avec raccourci dans le menu Démarrer.\n\n"+Destination(),Foreground=Brushes.LightSteelBlue,FontSize=14,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,18)});
+  v.Children.Add(new TextBlock{Text="Installation pour ton compte Windows avec raccourci dans le menu Démarrer.\n\n"+Destination(),Foreground=new SolidColorBrush(Color.FromRgb(156,150,141)),FontSize=14,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,18)});
   var desktop=new CheckBox{Content="Ajouter un raccourci sur le bureau",Foreground=Brushes.White};
   v.Children.Add(desktop);
-  var run=new Button{Content="Installer et ouvrir Brique Pulse   →",Padding=new Thickness(16),Margin=new Thickness(0,24,0,0),FontSize=15,FontWeight=FontWeights.Bold,Background=Brushes.LightSkyBlue};
+  var run=new Button{Content="Installer et ouvrir Brique Pulse   →",Padding=new Thickness(16),Margin=new Thickness(0,24,0,0),FontSize=15,FontWeight=FontWeights.Bold,Background=new SolidColorBrush(Color.FromRgb(217,98,59)),Foreground=new SolidColorBrush(Color.FromRgb(255,246,240)),BorderThickness=new Thickness(0)};
   run.Click+=delegate{
    string path;
    try{path=Install(desktop.IsChecked==true);}

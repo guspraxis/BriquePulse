@@ -8,13 +8,18 @@ panel.Title = "Brique Pulse"
 toggle.Click:Connect(function() panel.Enabled = not panel.Enabled end)
 local root = Instance.new("ScrollingFrame")
 root.Size = UDim2.fromScale(1,1)
-root.BackgroundColor3 = Color3.fromRGB(17,19,25)
+root.BackgroundColor3 = Color3.fromRGB(19,18,17)
+root.BorderSizePixel = 0
 root.AutomaticCanvasSize = Enum.AutomaticSize.Y
 root.CanvasSize = UDim2.new()
 root.ScrollBarThickness = 4
 root.Parent = panel
 local flow = Instance.new("UIListLayout")
 flow.Padding = UDim.new(0,8)
+local pad = Instance.new("UIPadding")
+pad.PaddingTop = UDim.new(0,12)
+pad.PaddingBottom = UDim.new(0,16)
+pad.Parent = root
 flow.HorizontalAlignment = Enum.HorizontalAlignment.Center
 flow.SortOrder = Enum.SortOrder.LayoutOrder
 flow.Parent = root
@@ -27,10 +32,30 @@ local function row(kind,text,height)
     element.Font = Enum.Font.BuilderSans
     element.TextSize = 15
     element.TextWrapped = true
-    element.TextColor3 = Color3.fromRGB(240,243,250)
+    element.TextColor3 = kind == "TextLabel" and Color3.fromRGB(156,150,141) or Color3.fromRGB(236,232,225)
     element.Text = text
     element.BorderSizePixel = 0
-    element.BackgroundColor3 = kind == "TextButton" and Color3.fromRGB(48,106,197) or Color3.fromRGB(34,39,49)
+    element.TextXAlignment = kind == "TextButton" and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+    if kind == "TextButton" then
+        element.BackgroundColor3 = Color3.fromRGB(217,98,59)
+        element.TextColor3 = Color3.fromRGB(255,246,240)
+        element.Font = Enum.Font.BuilderSansBold
+    elseif kind == "TextBox" then
+        element.BackgroundColor3 = Color3.fromRGB(36,34,31)
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(45,42,39)
+        stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        stroke.Parent = element
+    else
+        element.BackgroundTransparency = 1
+    end
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0,6)
+    corner.Parent = element
+    local inset = Instance.new("UIPadding")
+    inset.PaddingLeft = UDim.new(0,10)
+    inset.PaddingRight = UDim.new(0,10)
+    inset.Parent = element
     if kind == "TextBox" then element.ClearTextOnFocus = false end
     element.Parent = root
     return element

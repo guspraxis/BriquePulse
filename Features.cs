@@ -96,6 +96,7 @@ public partial class Pulse {
     if(desk.history.TryGetValue(DateKey(b.AddDays(j))+"/"+k,out n))right.Add(n);}
    if(left.Count<Math.Ceiling(len*.7)||right.Count<Math.Ceiling(len*.7))continue;
    double x=left.Average(),y=right.Average();
+   if(m.unit!=" %"&&Math.Max(x,y)>=100){x=Math.Round(x);y=Math.Round(y);}
    var delta=m.unit==" %"?((y-x)*100).ToString("+0.0;-0.0;0.0",CultureInfo.GetCultureInfo("fr-FR"))+" pts":x>0?(y>=x?"+":"")+Num(y/x-1," %"):"";
    double change=m.unit==" %"?(y-x)*100:x>0?(y/x-1)*100:0;int sense=Math.Abs(change)<.5?0:(change>0)==(m.code!="ClientCrashCount")?1:-1;
    yield return Tuple.Create(m.label,Num(x,m.unit),Num(y,m.unit),delta,sense);}}

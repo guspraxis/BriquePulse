@@ -17,6 +17,8 @@ Le serveur utilise JSON-RPC sur les flux standard du processus. Aucun port rése
 
 La barre latérale regroupe l’application en sept rubriques : **Accueil**, **Mon dashboard**, **Statistiques** (engagement, rétention, revenus, audience, performances), **Joueurs** (parcours, carte du jeu, tests A/B), **Santé du jeu** (Live Monitor, diagnostic, versions), **Objectifs et alertes** et **Assistant IA** (agent de suivi, serveur MCP). Les onglets en haut de chaque rubrique donnent accès à ses pages. Le bouton **Plus** réunit l’ouverture d’un autre jeu, le plein écran, la zone de notification, le plugin Studio et les mises à jour. **Exporter** propose le rapport et le CSV.
 
+Style : fond charbon, une seule couleur d’accent (brique), chiffres en Bahnschrift à chasse fixe, icônes vectorielles. Les listes déroulantes, dates, barres de défilement et infobulles suivent le thème sombre ; le calendrier qui s’ouvre depuis un champ de date reste celui de Windows.
+
 - **Live Monitor** interroge le jeu toutes les 30 secondes et jusqu’à 100 serveurs publics de la place principale environ une fois par minute. Les variations sont nettes. Les événements du plugin affichent la dernière heure publiée pour chaque signal sur 24 heures. Les départs hors grille peuvent manquer.
 - **Mon dashboard** permet de nommer plusieurs vues, de choisir les widgets, de déplacer leurs en-têtes en mode édition, de modifier la largeur et de comparer deux courbes normalisées. Les écrans étroits passent en une colonne. F11 active le plein écran. Double-clique sur l’icône dans la zone de notification pour restaurer la fenêtre.
 - **Objectifs** compare les dernières mesures aux seuils choisis. Un nouvel objectif sur la même mesure remplace le précédent.

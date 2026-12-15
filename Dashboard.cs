@@ -33,23 +33,52 @@ public partial class Pulse {
  nav.Children.Add(Gap(22));
  if(!demo&&avatar==null){avatar=new Image{Height=48,Width=48};var loading=LoadIcon(avatar,id);}
  if(avatar!=null){if(avatar.Parent is Panel)((Panel)avatar.Parent).Children.Remove(avatar);nav.Children.Add(avatar);nav.Children.Add(Gap());}
- var labels=new[]{"Direct","Engagement","Rétention","Revenus","Audience","Performances","Tunnels","Carte du jeu","Versions du jeu","Tests A/B","Diagnostic","Live Monitor","Mon dashboard","Objectifs","Agent de suivi","Serveur MCP"};
- var glyph=new[]{"◉","↗","↻","$","◎","ϟ","▽","▦","◷","AB","✦","◍","▥","◉","✧","↔"};
- foreach(int i in new[]{0,12,11,14,13,15,1,2,3,4,5,6,7,8,9,10}){
- if(i>0&&i<11&&!PrivateGame())continue;
- int k=i;var item=Btn(slim?glyph[i]:glyph[i]+"   "+labels[i],()=>{page=k;selected=k==5?9:Math.Max(0,(k-1)*3);Draw();scroll.ScrollToTop();},i==page);
- item.ToolTip=labels[i];if(slim)item.Padding=new Thickness(5,9,5,9);
+ foreach(var group in Sections()){
+ var pages=group.Item3.Where(Available).ToArray();
+ if(pages.Length==0)continue;
+ bool here=pages.Contains(page);
+ var item=Btn(slim?group.Item2:group.Item2+"   "+group.Item1,()=>Open(pages[0]),here);
+ item.ToolTip=group.Item4;if(slim)item.Padding=new Thickness(5,9,5,9);
  nav.Children.Add(item);nav.Children.Add(Gap(4));}
  nav.Children.Add(Gap());
- var more=Btn(slim?"+":"+   Autre jeu",()=>new Pulse().Show());more.ToolTip="Suivre un autre jeu dans une nouvelle fenêtre";nav.Children.Add(more);
- nav.Children.Add(Gap(5));nav.Children.Add(Btn(slim?"□":"Plein écran   F11",Fullscreen));
- nav.Children.Add(Gap(5));nav.Children.Add(Btn(slim?"–":"Zone de notification",HideTray));
- nav.Children.Add(Gap(6));var update=Btn(slim?"↓":"Mises à jour",ReleasePage);update.ToolTip="Versions et mises à jour";nav.Children.Add(update);nav.Children.Add(Gap(6));var studio=Btn(slim?"S":"Plugin Studio",SavePlugin);studio.ToolTip="Enregistrer le plugin Studio";nav.Children.Add(studio);
+ Button more=null;
+ more=Btn(slim?"⋯":"⋯   Plus",()=>{
+  var m=new ContextMenu{PlacementTarget=more,Placement=System.Windows.Controls.Primitives.PlacementMode.Right};
+  Action<string,Action> add=(label,act)=>{var mi=new MenuItem{Header=label};mi.Click+=delegate{act();};m.Items.Add(mi);};
+  add("Suivre un autre jeu (nouvelle fenêtre)",()=>new Pulse().Show());
+  add("Plein écran   (F11)",Fullscreen);
+  add("Réduire dans la zone de notification",HideTray);
+  m.Items.Add(new Separator());
+  add("Installer le plugin Roblox Studio",SavePlugin);
+  add("Mises à jour et versions",ReleasePage);
+  m.IsOpen=true;});
+ more.ToolTip="Autre jeu, plein écran, plugin Studio, mises à jour";nav.Children.Add(more);
  var root=new DockPanel();var rail=Box(nav,9,"#14171E",0);DockPanel.SetDock(rail,Dock.Left);var menu=new ScrollViewer{Content=rail,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Width=nav.Width+39};
  var oldPage=shownPage;double previous=shownPanel==null?0:shownPanel.VerticalOffset;shownPage=page;
  var display=new ScrollViewer{Content=main,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
  DockPanel.SetDock(menu,Dock.Left);root.Children.Add(menu);root.Children.Add(display);root.Height=scroll.ViewportHeight>0?scroll.ViewportHeight:Math.Max(600,Height-40);root.SetBinding(FrameworkElement.HeightProperty,new System.Windows.Data.Binding("ActualHeight"){Source=scroll});scroll.Content=root;shownPanel=display;if(oldPage==page)display.ScrollToVerticalOffset(previous);
  }
+ // Navigation regroupée : quelques rubriques dans la barre latérale, des onglets en haut de chaque rubrique.
+ // Tuple : nom, symbole, pages (dans l’ordre des onglets), explication au survol.
+ static Tuple<string,string,int[],string>[] Sections(){return new[]{
+  Tuple.Create("Accueil","◉",new[]{0},"Joueurs en ligne et derniers résultats"),
+  Tuple.Create("Mon dashboard","▥",new[]{12},"Tes widgets et tes vues personnalisées"),
+  Tuple.Create("Statistiques","↗",new[]{1,2,3,4,5},"Engagement, rétention, revenus, audience, performances"),
+  Tuple.Create("Joueurs","▽",new[]{6,7,9},"Parcours, carte du jeu et tests A/B"),
+  Tuple.Create("Santé du jeu","◍",new[]{11,10,8},"Direct des serveurs, diagnostic et versions"),
+  Tuple.Create("Objectifs et alertes","◎",new[]{13},"Seuils à atteindre et alertes Windows ou Discord"),
+  Tuple.Create("Assistant IA","✦",new[]{14,15},"Bilans automatiques et serveur MCP")};}
+ static readonly string[] PageNames={"Accueil","Engagement","Rétention","Revenus","Audience","Performances","Parcours","Carte du jeu","Versions","Tests A/B","Diagnostic","Live Monitor","Mon dashboard","Objectifs et alertes","Agent de suivi","Serveur MCP"};
+ bool Available(int p){return p==0||p>=11||PrivateGame();}
+ void Open(int p){page=p;selected=p==5?9:Math.Max(0,(p-1)*3);Draw();scroll.ScrollToTop();}
+ FrameworkElement SectionTabs(){
+  var group=Sections().FirstOrDefault(g=>g.Item3.Contains(page));
+  if(group==null)return null;
+  var pages=group.Item3.Where(Available).ToArray();
+  if(pages.Length<2)return null;
+  var row=new WrapPanel();
+  foreach(var p in pages){var k=p;var tab=Btn(PageNames[k],()=>Open(k),k==page);tab.Margin=new Thickness(0,0,6,6);row.Children.Add(tab);}
+  return row;}
  void Reorder(Border b,int index){
  b.ToolTip="Déplace cette carte pour changer sa position";
  Point start=new Point();b.AllowDrop=true;

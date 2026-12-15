@@ -236,7 +236,7 @@ public partial class Pulse : Window {
  Draw();}
  void Draw(){
  Enter();
- var main=V(Row(T(channel==null?"BRIQUE   /   3.1":"●   MCP ACTIF",11,channel==null?muted:green,true),H(Btn("✦  Assistant",OpenAssistant,true),Gap(6),Btn("Rapport",ExportReport),Gap(6),Btn("CSV",Export),Gap(6),Btn("Changer de jeu",Login))),Gap(16));
+ var main=V(Row(T(channel==null?"BRIQUE   /   3.1":"●   MCP ACTIF",11,channel==null?muted:green,true),H(Btn("✦  Assistant",OpenAssistant,true),Gap(6),ExportButton(),Gap(6),Btn("Changer de jeu",Login))),Gap(16));
  main.MaxWidth=1350;main.Margin=new Thickness(18,18,18,30);
  var title=T(game==null?"Univers "+id:game.name,26,white,true);title.TextWrapping=TextWrapping.NoWrap;title.TextTrimming=TextTrimming.CharacterEllipsis;
  main.Children.Add(Row(title,T(demo?"●   DÉMO   /   DONNÉES FICTIVES":key==""?"●   SUIVI PUBLIC":"●   OPEN CLOUD",13,demo?orange:green,true)));
@@ -244,6 +244,7 @@ public partial class Pulse : Window {
  if(storageProblem!="")main.Children.Add(T(storageProblem,13,red));
  if(warning!="")main.Children.Add(T(warning,13,red));
  main.Children.Add(Gap(19));
+ var tabs=SectionTabs();if(tabs!=null){main.Children.Add(tabs);main.Children.Add(Gap(8));}
  if(page>0&&page<6){var range=H();foreach(int d in new[]{7,30}){int n=d;range.Children.Add(Btn(d+" j",()=>{days=n;Draw();},days==n));range.Children.Add(Gap(4));}main.Children.Add(range);main.Children.Add(Gap());}
  if(page==0){
  var now=live.points.LastOrDefault();
@@ -268,6 +269,14 @@ public partial class Pulse : Window {
  if(page==3)main.Children.Add(OfferPanel());
  if(page==5&&days==30)main.Children.Add(T("Performances limitées aux 27 derniers jours complets.",13,muted));}
  Shell(main);}
+ Button ExportButton(){
+ Button b=null;
+ b=Btn("Exporter   ▾",()=>{
+  var m=new ContextMenu{PlacementTarget=b,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
+  var report=new MenuItem{Header="Rapport à partager (page web, imprimable en PDF)"};report.Click+=delegate{ExportReport();};
+  var csv=new MenuItem{Header="Données brutes (CSV pour Excel)"};csv.Click+=delegate{Export();};
+  m.Items.Add(report);m.Items.Add(csv);m.IsOpen=true;});
+ b.ToolTip="Rapport ou données brutes";return b;}
  void Export(){
  var d=new Microsoft.Win32.SaveFileDialog{FileName="Brique-"+(demo?"demo":id)+".csv",Filter="CSV|*.csv"};
  if(d.ShowDialog()!=true)return;

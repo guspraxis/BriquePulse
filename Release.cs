@@ -35,7 +35,7 @@ public partial class Pulse {
  async void CheckRelease(object sender,RoutedEventArgs e){
  #if !TEST
  if(releases!=null)return;
- try{await ReadReleases();if(IsVisible&&releases.Any(r=>Newer(r.tag_name)))Title="Brique Pulse   •   Mise à jour disponible dans Versions";}catch{}
+ try{await ReadReleases();if(IsVisible&&releases.Any(r=>Newer(r.tag_name)))Title="Brique Pulse   •   Mise à jour disponible dans Plus › Mises à jour";}catch{}
  #else
  await Task.Yield();
  #endif

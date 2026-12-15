@@ -226,7 +226,7 @@ public partial class Pulse {
   actions.Add(Tuple.Create("Installer le plugin Roblox Studio",(Action)SavePlugin));
   actions.Add(Tuple.Create("Mises à jour et versions",(Action)ReleasePage));
   actions.Add(Tuple.Create("Changer de jeu",(Action)Login));
-  var win=new Window{Owner=this,Title="Rechercher",Width=520,Height=430,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=B(bg),WindowStyle=WindowStyle.ToolWindow,ShowInTaskbar=false};
+  var win=new Window{Owner=IsVisible?this:null,Title="Rechercher",Width=520,Height=430,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=B(bg),WindowStyle=WindowStyle.ToolWindow,ShowInTaskbar=false};
   var box=Field("");box.FontSize=16;
   var list=new ListBox{Background=B(panel),Foreground=B(white),BorderBrush=B(edge),Margin=new Thickness(0,10,0,0),FontSize=14,Height=300};
   Action fill=()=>{

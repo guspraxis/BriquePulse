@@ -258,13 +258,14 @@ public partial class Pulse {
 
  // Ferme toute fenêtre visible de ce processus (boîte de message, dialogue d’enregistrement…) et la note.
  static readonly List<string> closedDialogs=new List<string>();
+ static volatile string clicking="";
  static Thread StartDialogCloser(Func<bool> running){
   var t=new Thread(()=>{
    uint me=(uint)Process.GetCurrentProcess().Id;
    while(running()){
     EnumWindows((h,d)=>{uint pid;GetWindowThreadProcessId(h,out pid);
      if(pid==me&&IsWindowVisible(h)){var sb=new StringBuilder(256);GetWindowText(h,sb,256);var title=sb.ToString();
-      if(!title.StartsWith("Brique Pulse   •")){lock(closedDialogs)closedDialogs.Add(title==""?"(sans titre)":title);PostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero);}}
+      if(!title.StartsWith("Brique Pulse   •")){lock(closedDialogs)closedDialogs.Add((title==""?"(sans titre)":title)+" ← "+clicking);PostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero);}}
      return true;},IntPtr.Zero);
     Thread.Sleep(300);}});
   t.IsBackground=true;t.Start();return t;}
@@ -296,7 +297,7 @@ public partial class Pulse {
      if(i>=buttons.Count)break;
      var b=buttons[i];var name=ButtonName(b);
      if(skipped.Any(x=>name.Contains(x)))continue;
-     current=PageNames[p]+" › « "+name+" »";
+     current=PageNames[p]+" › « "+name+" »";clicking=current;
      try{
       b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
       var cmd=b.Command;if(cmd!=null&&cmd.CanExecute(b.CommandParameter))cmd.Execute(b.CommandParameter);

@@ -72,7 +72,7 @@ public partial class Pulse {
  foreach(var goal in GoalLines())b.AppendLine(goal);return b.ToString();}
  void ToggleAuto(){
  if(autoAgent){autoAgent=false;if(generation!=null)generation.Cancel();agentState="Analyse automatique arrêtée.";Draw();return;}
- var consent=new Window{Owner=this,Title="Autoriser le rapport quotidien",Width=640,Height=550,Background=B(bg),WindowStartupLocation=WindowStartupLocation.CenterOwner};
+ var consent=new Window{Owner=IsVisible?this:null,Title="Autoriser le rapport quotidien",Width=640,Height=550,Background=B(bg),WindowStartupLocation=WindowStartupLocation.CenterOwner};
  var preview=Field(AutoInput(),true);preview.Height=220;preview.TextWrapping=TextWrapping.Wrap;preview.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
  var body=V(T("Un envoi par jour UTC à Codex",20,white,true),Gap(),T("Pendant cette session, tant que Brique Pulse reste ouvert, les mesures ci-dessous seront actualisées et envoyées à OpenAI sans nouvelle confirmation. Ton quota Codex sera utilisé. Tu peux arrêter à tout moment. Aucune action sur le jeu.",14,muted),Gap(),preview,Gap(),Row(Btn("Annuler",()=>consent.Close()),Btn("Activer pour cette session",()=>consent.DialogResult=true,true)));
  body.Margin=new Thickness(22);consent.Content=new ScrollViewer{Content=body};

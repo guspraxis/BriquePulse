@@ -108,7 +108,7 @@ public partial class Pulse {
  var content=V(T("Brique Pulse   /   "+version,22,white,true),Gap(),Btn("Enregistrer le plugin Roblox Studio",SavePlugin,true),Gap(),Btn("Voir les publications GitHub   ↗",()=>Link(github)),Gap());
  var status=T("Vérification…",14,muted);content.Children.Add(status);
  content.Margin=new Thickness(22);
- var win=new Window{Title="Versions et mises à jour",Width=570,Height=510,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=B(bg),Content=new ScrollViewer{Content=content}};
+ var win=new Window{Title="Versions et mises à jour",Width=570,Height=510,Owner=IsVisible?this:null,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=B(bg),Content=new ScrollViewer{Content=content}};
  win.Show();
  try{
  await ReadReleases();var next=releases.FirstOrDefault(x=>Newer(x.tag_name));

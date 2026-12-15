@@ -18,7 +18,7 @@ public partial class Pulse {
  string CellTip(int x,int z){
   var cell=x+"_"+z;double seen=Count("BPZone",cell),left=Count("BPExit",cell);
   var tip="Case X "+x+" / Z "+z+"\n"+Num(seen)+" relevés de présence   ·   "+Num(left)+" départs";
-  if(seen>0)tip+="\nDéparts pour 100 relevés : "+Num(100*left/seen);
+  if(seen>0)tip+="\nRatio départs / présence : "+(left/seen).ToString("0.00",CultureInfo.GetCultureInfo("fr-FR"));
   return tip;}
 
  // Cases où l’on quitte le plus le jeu par rapport à la présence. Les cases peu fréquentées sont écartées :
@@ -29,7 +29,7 @@ public partial class Pulse {
   double floor=Math.Max(20,.05*zone.Values.Max());
   foreach(var c in zone.Where(p=>p.Value>=floor).Select(p=>new{cell=p.Key,seen=p.Value,rate=Count("BPExit",p.Key)/p.Value}).Where(c=>c.rate>0).OrderByDescending(c=>c.rate).Take(5)){
    var xz=c.cell.Split('_');
-   yield return "Case X "+xz[0]+" / Z "+xz[1]+"     "+Num(100*c.rate)+" départs pour 100 relevés     ("+Num(c.seen)+" relevés)";}}
+   yield return "Case X "+xz[0]+" / Z "+xz[1]+"     ratio "+c.rate.ToString("0.00",CultureInfo.GetCultureInfo("fr-FR"))+"     "+Num(Count("BPExit",c.cell))+" départs pour "+Num(c.seen)+" relevés de présence";}}
 
  // ───── Erreurs : hausse brutale d’un code ─────
 
@@ -183,12 +183,12 @@ public partial class Pulse {
   if(se==0)return "Les deux variantes donnent exactement le même résultat.";
   double z=(pb-pa)/se,p=2*(1-Phi(Math.Abs(z)));
   var gap=((pb-pa)*100).ToString("+0.0;-0.0;0.0",CultureInfo.GetCultureInfo("fr-FR"))+" pts";
-  var ps=p<.001?"< 0,001":p.ToString("0.000",CultureInfo.GetCultureInfo("fr-FR"));
-  if(p<.05)return "Écart probablement réel : la variante "+(pb>pa?"B":"A")+" fait mieux ("+gap+" pour B, p = "+ps+", confiance 95 %).";
+  var ps=p<.001?"< 0,001":"= "+p.ToString("0.000",CultureInfo.GetCultureInfo("fr-FR"));
+  if(p<.05)return "Écart probablement réel : la variante "+(pb>pa?"B":"A")+" fait mieux ("+gap+" pour B, p "+ps+", confiance 95 %).";
   double diff=Math.Abs(pb-pa);
-  if(diff<.0001)return "Aucun écart mesurable entre A et B pour l’instant (p = "+ps+").";
+  if(diff<.0001)return "Aucun écart mesurable entre A et B pour l’instant (p "+ps+").";
   double need=Math.Pow(1.96+.84,2)*(pa*(1-pa)+pb*(1-pb))/(diff*diff);
-  return "Pas encore concluant ("+gap+" pour B, p = "+ps+"). Si cet écart se confirme, il faudrait environ "+Num(Math.Ceiling(need))+" joueurs par variante.";}
+  return "Pas encore concluant ("+gap+" pour B, p "+ps+"). Si cet écart se confirme, il faudrait environ "+Num(Math.Ceiling(need))+" joueurs par variante.";}
 
  string TrialVerdict(){
   Dictionary<string,double> seen,won;double na,nb,sa,sb;

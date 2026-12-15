@@ -92,6 +92,7 @@ public partial class Pulse {
    var maps=HeatTable("BPZone","Fréquentation",blue)+HeatTable("BPExit","Départs",accent);
    if(maps!="")b.Append("<section><h2>Carte du jeu · 7 jours</h2><p class=muted>Grille X/Z de 8 × 8 cases réglée dans le plugin.</p><div class=maps>"+maps+"</div>"+Section("Zones où les joueurs quittent le plus",ZoneRisks(),"—").Replace("<section>","<div>").Replace("</section>","</div>")+"</section>");
    b.Append(Section("Événements · 7 jours",EventLines(),"Aucun événement Pulse.Event reçu."));
+   b.Append(Section("Économie, progression et nouveaux joueurs",StatLines(),"Aucune donnée Pulse.Earn, Pulse.Spend ou Pulse.Level reçue."));
    var eventFunnels=SavedEventFunnels().Select(EventFunnel).ToList();
    if(eventFunnels.Count>0)b.Append("<section><h2>Entonnoirs d’événements · joueurs uniques sur 7 jours</h2><p class=muted>Approximation : Roblox ne donne pas l’ordre des actions d’un joueur.</p>"+FunnelHtml(eventFunnels)+"</section>");
    b.Append(Section("Erreurs signalées par le jeu · 7 jours",errorTrends.Concat(Lines("BPError")),"Aucun code d’erreur reçu."));

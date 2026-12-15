@@ -19,7 +19,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 public class PointData { public DateTime time {get;set;} public double? value {get;set;} public string status {get;set;} }
-public class Dim {public string value {get;set;} public string displayValue {get;set;}}
+public class Dim {public string dimension {get;set;} public string value {get;set;} public string displayValue {get;set;}}
 public class Series {public Dim[] breakdowns {get;set;} public PointData[] dataPoints {get;set;}}
 public class Result {public Series[] values {get;set;}}
 public class Op {public string path {get;set;} public bool done {get;set;} public Result response {get;set;} public object error {get;set;}}
@@ -145,7 +145,7 @@ public partial class Pulse : Window {
  if(ct.IsCancellationRequested)return;}
  await LoadFunnels(ct);if(ct.IsCancellationRequested)return;
  notice="Analyse des parcours…";await Details(ct);if(ct.IsCancellationRequested)return;
- await RecentSignals(ct);if(ct.IsCancellationRequested)return;await LoadErrorTrends(ct);if(ct.IsCancellationRequested)return;notice="Analyse des événements…";await LoadEvents(ct);if(ct.IsCancellationRequested)return;updating=false;notice="";Archive();ShareIfActive();RefreshScreen();}}
+ await RecentSignals(ct);if(ct.IsCancellationRequested)return;await LoadErrorTrends(ct);if(ct.IsCancellationRequested)return;notice="Analyse des événements…";await LoadEvents(ct);if(ct.IsCancellationRequested)return;notice="Économie et progression…";await LoadStats(ct);if(ct.IsCancellationRequested)return;updating=false;notice="";Archive();ShareIfActive();RefreshScreen();}}
 
  void Sample(){
  game=new Game{name="Sky Island Brawl",playing=347,visits=1248932,favoritedCount=48032};last=DateTime.UtcNow;
@@ -264,6 +264,9 @@ public partial class Pulse : Window {
  else if(page==15)main.Children.Add(BridgePage());
  else if(page==16)main.Children.Add(PeriodView());
  else if(page==17)main.Children.Add(EventsView());
+ else if(page==18)main.Children.Add(EconomyView());
+ else if(page==19)main.Children.Add(ProgressView());
+ else if(page==20)main.Children.Add(NewcomersView());
  else if(page==8)main.Children.Add(HistoryView());
  else if(page>=7)main.Children.Add(Explore());else if(page==6)main.Children.Add(FunnelView());else if(page==4)main.Children.Add(Tiles(2,metrics.Skip(12).Take(4).Select(Ranking).ToArray()));
  else{
@@ -379,7 +382,7 @@ public partial class Pulse : Window {
  if(m.err!=null||m.points.Count==0)continue;
  var dt=m.points.Last().time;
  sb.AppendLine(m.label+" "+dt.ToString("dd MMM")+" : "+String.Join(", ",m.groups.SelectMany(s=>s.dataPoints.Where(p=>p.time==dt).Select(p=>new{label=Label(s),value=p.value.Value})).OrderByDescending(x=>x.value).Take(6).Select(x=>x.label+" "+Num(x.value))));}
- sb.AppendLine(InsightText());foreach(var line in EventLines())sb.AppendLine("Événement 7 jours · "+line);sb.AppendLine("Tunnels 7 jours · "+funnelStatus);
+ sb.AppendLine(InsightText());foreach(var line in EventLines())sb.AppendLine("Événement 7 jours · "+line);foreach(var line in StatLines())sb.AppendLine(line);sb.AppendLine("Tunnels 7 jours · "+funnelStatus);
  foreach(var f in funnels){sb.AppendLine(f.name+" : "+String.Join(" → ",f.steps.Select(s=>s.Item1+" "+Num(s.Item2))));sb.AppendLine(f.Loss());}
  return sb.ToString();}
 
@@ -501,7 +504,7 @@ public partial class Pulse : Window {
  if(discovery.response.values[0].values[0].value!="Intro")throw new Exception("Funnel discovery");
  var op=new JavaScriptSerializer().Deserialize<Op>("{\"done\":true,\"response\":{\"values\":[{\"breakdowns\":[],\"dataPoints\":[{\"time\":\"2026-01-01T00:00:00Z\",\"value\":10000}]}]}}");
  if(op.response.values[0].dataPoints[0].time.ToUniversalTime().Day!=1)throw new Exception("date");
- for(int i=-1;i<18;i++){
+ for(int i=-1;i<21;i++){
  if(i==0){win.demo=true;win.Sample();win.DemoFunnels();}
  if(i>=0){win.page=i;win.selected=i==5?9:Math.Max(0,(i-1)*3);win.Draw();}
  var root=win.scroll;Lay(root,1080,810);
@@ -519,8 +522,15 @@ public partial class Pulse : Window {
  if(ErrorJump("Sync",jump)==null||ErrorJump("Sync",jump.Take(6).ToList())!=null)throw new Exception("errors");
  if(!win.ZoneRisks().Any()||!win.CompareRows(win.periodA,win.periodB,7).Any()||win.PeakGrid()[5,18]==null||win.TrialVerdict()==null)throw new Exception("features");
  var evs=win.eventStats;bool calm;
- if(evs.Count!=8||!evs.Any(s=>s.drop&&s.name=="QuestCompleted")||evs.Count(s=>s.drop)!=1||evs.Any(s=>s.reach<0||s.reach>1||s.perPlayer<1)||win.EventFunnel("T|TutorialDone|FirstMission").steps.Count!=2||!win.EventLines().Any())throw new Exception("events");
+ var coins=evs.FirstOrDefault(s=>s.name=="CoinsCollected");
+ if(coins==null||!coins.HasValue||coins.platforms.Count!=4||evs.Count(s=>s.HasValue)!=1)throw new Exception("event values");
+ if(evs.Count!=9||!evs.Any(s=>s.drop&&s.name=="QuestCompleted")||evs.Count(s=>s.drop)!=1||evs.Any(s=>s.reach<0||s.reach>1||s.perPlayer<1)||win.EventFunnel("T|TutorialDone|FirstMission").steps.Count!=2||!win.EventLines().Any())throw new Exception("events");
  if(EventShift("Calme",Enumerable.Range(0,10).Select(d=>new PointData{time=DateTime.UtcNow.Date.AddDays(d-10),value=100}).ToList(),out calm)!=null||calm)throw new Exception("event shift");
+ var coinsEco=win.economies.First();
+ if(win.economies.Count!=2||!EconomyAdvice(coinsEco).Any(t=>t.Contains("s’accumule"))||!EconomyAdvice(win.economies[1]).Any(t=>t.Contains("Robux")))throw new Exception("economy");
+ int wallAt=Wall(win.levelsNew);
+ if(wallAt<0||win.levelsNew[wallAt-1].Item1!=8||ReachLevel(win.levelsNew,5)<=0||ReachLevel(win.levelsNew,5)>=1||Wall(new List<Tuple<int,double>>{Tuple.Create(1,100.0),Tuple.Create(2,95.0)})!=-1)throw new Exception("progression");
+ if(NewUser("true")!=true||NewUser("Returning")!=false||NewUser("?")!=null||win.newDaily.Count<20||!win.NewcomerAdvice().Any()||win.StatLines().Count()!=4)throw new Exception("newcomers");
  if(win.Offers().Count()!=3||!win.Offers().First().Contains("StarterPack"))throw new Exception("offers");
  if(win.Trial().Count()!=2||!win.BeforeAfter().Any()||!win.Alerts().Any()||typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua")==null)throw new Exception("analysis");
  win.key="test-private-sentinel";
@@ -543,8 +553,8 @@ public partial class Pulse : Window {
  if(win.desk.boards.Count<2)throw new Exception("views");
  win.desk.boards.RemoveAt(win.desk.board);win.desk.board=0;win.StoreDesk();
  var html=win.ReportHtml();File.WriteAllText("work/report.html",html,new UTF8Encoding(false));
- if(html.Contains(win.key)||!html.Contains("Indicateurs")||!html.Contains("StarterPack")||!html.Contains("class=heat")||!html.Contains("QuestCompleted")||!html.Contains("QuestStarted")||html.Contains("<script"))throw new Exception("report");
- if(win.Snapshot().Contains(win.key)||!win.Snapshot().Contains("531 joueurs"))throw new Exception("snapshot");
+ if(html.Contains(win.key)||!html.Contains("Indicateurs")||!html.Contains("StarterPack")||!html.Contains("class=heat")||!html.Contains("QuestCompleted")||!html.Contains("QuestStarted")||!html.Contains("Coins")||html.Contains("<script"))throw new Exception("report");
+ if(win.Snapshot().Contains(win.key)||!win.Snapshot().Contains("531 joueurs")||!win.Snapshot().Contains("Économie Gems"))throw new Exception("snapshot");
  win.Login();
  win.ClickLabel("Connecter mon compte");
  Shot(win.scroll,450,610,"work/pageGuide.png");
@@ -560,7 +570,7 @@ public partial class Pulse : Window {
  if(!Elements(win.scroll).OfType<PasswordBox>().Any())throw new Exception("wizard");
  win.ClickLabel("Retour");win.ClickLabel("Explorer");
  if(LinkPart("https://www.roblox.com/fr/games/123456/title")!="123456"||LinkPart("https://other.invalid/games/123456")!="")throw new Exception("link");
- Console.WriteLine("17 views, history, agent, goals, MCP, wizard, snapshot and funnels OK");
+ Console.WriteLine("21 views, history, agent, goals, MCP, wizard, snapshot and funnels OK");
  if(args.Contains("check")){
  Console.WriteLine(CodexPath()!=null?"CLI detected":"CLI absent");
  var task=Task.Run(()=>RunAgent("login status",null,CancellationToken.None));

@@ -81,11 +81,13 @@ local Http = game:GetService("HttpService")
 local Config = game:GetService("ConfigService")
 local Market = game:GetService("MarketplaceService")
 local field = Enum.AnalyticsCustomFieldKeys.CustomField01.Name
-local sessions, zones, arms, done, offers = {}, {}, {}, {}, {}
+local sessions, zones, arms, done, offers, levels = {}, {}, {}, {}, {}, {}
 local Pulse = {}
-local function log(player,name,label)
+-- value : nombre facultatif (pièces gagnées, durée, score…), additionné et moyenné par Roblox.
+local function log(player,name,label,value)
+    if type(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then value = 1 end
     local ok = pcall(function()
-        Analytics:LogCustomEvent(player,name,1,{[field]=label})
+        Analytics:LogCustomEvent(player,name,value,{[field]=label})
     end)
     if not ok then warn("Brique Pulse: événement indisponible",name) end
 end
@@ -118,8 +120,41 @@ local function declared(code)
     end
     return false
 end
-function Pulse.Event(player,code)
-    if declared(code) then log(player,"BPEvent",code) end
+-- Pulse.Event(player, "BossDefeated") ou, avec une valeur, Pulse.Event(player, "CoinsCollected", 25).
+function Pulse.Event(player,code,value)
+    if declared(code) then log(player,"BPEvent",code,value) end
+end
+-- Progression : niveau atteint (entier de 1 à 500), envoyé seulement quand il dépasse le précédent de la session.
+function Pulse.Level(player,level)
+    level = tonumber(level)
+    if not level or level < 1 or level > 500 or level % 1 ~= 0 then return end
+    if levels[player] and level <= levels[player] then return end
+    levels[player] = level
+    log(player,"BPLevel",tostring(level),level)
+end
+-- Économie : gains (Earn) et dépenses (Spend) d’une monnaie du jeu. amount > 0, balance = solde après l’opération.
+-- kind : "Gameplay" (par défaut), "Shop", "IAP", "TimedReward", "Onboarding" ou "ContextualPurchase". item : nom d’objet facultatif.
+local kinds = {Gameplay=true, Shop=true, IAP=true, TimedReward=true, Onboarding=true, ContextualPurchase=true}
+local function economy(player,flow,currency,amount,balance,kind,item)
+    if type(currency) ~= "string" or currency == "" or type(amount) ~= "number" or amount <= 0 or type(balance) ~= "number" then
+        warn("Brique Pulse: économie ignorée, utilise Pulse.Earn(player, \"Coins\", montant, solde)")
+        return
+    end
+    if not kinds[kind] then kind = "Gameplay" end
+    local ok = pcall(function()
+        if type(item) == "string" and item ~= "" then
+            Analytics:LogEconomyEvent(player,flow,currency,amount,balance,kind,item)
+        else
+            Analytics:LogEconomyEvent(player,flow,currency,amount,balance,kind)
+        end
+    end)
+    if not ok then warn("Brique Pulse: événement d’économie indisponible",currency) end
+end
+function Pulse.Earn(player,currency,amount,balance,kind,item)
+    economy(player,Enum.AnalyticsEconomyFlowType.Source,currency,amount,balance,kind,item)
+end
+function Pulse.Spend(player,currency,amount,balance,kind,item)
+    economy(player,Enum.AnalyticsEconomyFlowType.Sink,currency,amount,balance,kind,item)
 end
 function Pulse.Error(player,code)
     if declared(code) then log(player,"BPError",code) end
@@ -177,7 +212,7 @@ for _,player in ipairs(Players:GetPlayers()) do joined(player) end
 Players.PlayerRemoving:Connect(function(player)
     local last = zone(player)
     if last then log(player,"BPExit",last) end
-    sessions[player], zones[player], arms[player], done[player], offers[player] = nil,nil,nil,nil,nil
+    sessions[player], zones[player], arms[player], done[player], offers[player], levels[player] = nil,nil,nil,nil,nil,nil
 end)
 task.spawn(function()
     while task.wait(60) do

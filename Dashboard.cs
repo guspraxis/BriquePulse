@@ -68,12 +68,12 @@ public partial class Pulse {
  static readonly Tuple<string,string,int[],string>[] sections={
   Tuple.Create("Accueil",IconHome,new[]{0},"Joueurs en ligne et derniers résultats"),
   Tuple.Create("Mon dashboard",IconGrid,new[]{12},"Tes widgets et tes vues personnalisées"),
-  Tuple.Create("Statistiques",IconBars,new[]{1,2,3,4,5,16},"Engagement, rétention, revenus, audience, performances, comparaison de périodes"),
-  Tuple.Create("Joueurs",IconPeople,new[]{6,17,7,9},"Parcours, événements, carte du jeu et tests A/B"),
+  Tuple.Create("Statistiques",IconBars,new[]{1,2,3,4,5,18,16},"Engagement, rétention, revenus, audience, performances, économie, comparaison de périodes"),
+  Tuple.Create("Joueurs",IconPeople,new[]{20,6,19,17,7,9},"Nouveaux joueurs, parcours, progression, événements, carte du jeu et tests A/B"),
   Tuple.Create("Santé du jeu",IconPulse,new[]{11,10,8},"Direct des serveurs, diagnostic et versions"),
   Tuple.Create("Objectifs et alertes",IconTarget,new[]{13},"Seuils à atteindre et alertes Windows ou Discord"),
   Tuple.Create("Assistant IA",IconChat,new[]{14,15},"Bilans automatiques et serveur MCP")};
- static readonly string[] PageNames={"Accueil","Engagement","Rétention","Revenus","Audience","Performances","Parcours","Carte du jeu","Versions","Tests A/B","Diagnostic","Live Monitor","Mon dashboard","Objectifs et alertes","Agent de suivi","Serveur MCP","Comparer","Événements"};
+ static readonly string[] PageNames={"Accueil","Engagement","Rétention","Revenus","Audience","Performances","Parcours","Carte du jeu","Versions","Tests A/B","Diagnostic","Live Monitor","Mon dashboard","Objectifs et alertes","Agent de suivi","Serveur MCP","Comparer","Événements","Économie","Progression","Nouveaux joueurs"};
  bool Available(int p){return p==0||(p>=11&&p<=15)||PrivateGame();}
  void Open(int p){page=p;selected=p==5?9:Math.Max(0,(p-1)*3);Draw();scroll.ScrollToTop();}
  FrameworkElement SectionTabs(){

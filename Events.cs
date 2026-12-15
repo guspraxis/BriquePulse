@@ -16,14 +16,18 @@ public partial class Pulse {
 
  class EventStat {
   public string name,shift;
-  public double week,prev,users=-1,reach=-1,perPlayer=-1;
+  public double week,prev,users=-1,reach=-1,perPlayer=-1,sum=-1,unique=-1;
+  public Dictionary<string,double> platforms=new Dictionary<string,double>();
+  // Un compteur sans valeur vaut 1 par déclenchement : la somme n’apporte rien de plus que le nombre.
+  public bool HasValue{get{return sum>=0&&Math.Abs(sum-week)>.5;}}
   public bool drop;
   public List<PointData> daily=new List<PointData>(),people=new List<PointData>();
  }
 
  Dictionary<string,List<PointData>> eventCounts=new Dictionary<string,List<PointData>>();
  Dictionary<string,List<PointData>> eventUsers=new Dictionary<string,List<PointData>>();
- Dictionary<string,double> eventWeekUsers=new Dictionary<string,double>();
+ Dictionary<string,double> eventWeekUsers=new Dictionary<string,double>(),eventSums=new Dictionary<string,double>();
+ Dictionary<string,Dictionary<string,double>> eventPlatforms=new Dictionary<string,Dictionary<string,double>>();
  List<string> nativeEvents=new List<string>();
  List<EventStat> eventStats=new List<EventStat>();
  readonly HashSet<string> eventAlerted=new HashSet<string>();
@@ -31,13 +35,20 @@ public partial class Pulse {
  string eventStatus=EventsWaiting,eventPick,eventFilter="",funnelTitle="";
  List<string> funnelDraft=new List<string>();
 
- void ClearEvents(){eventCounts.Clear();eventUsers.Clear();eventWeekUsers.Clear();nativeEvents.Clear();eventStats.Clear();eventAlerted.Clear();eventPick=null;eventStatus=EventsWaiting;}
+ void ClearEvents(){eventCounts.Clear();eventUsers.Clear();eventWeekUsers.Clear();eventSums.Clear();eventPlatforms.Clear();nativeEvents.Clear();eventStats.Clear();eventAlerted.Clear();eventPick=null;eventStatus=EventsWaiting;}
 
  // Requête Open Cloud sur un événement du module (BPEvent, BPError…), découpée par code.
- static object EventQuery(string code,string metric,string granularity,int span){
+ static object EventQuery(string code,string metric,string granularity,int span,string also=null){
   var end=DateTime.UtcNow.Date;
-  return new{metric=metric,granularity=granularity,breakdown=new[]{"CustomField1"},
+  return new{metric=metric,granularity=granularity,breakdown=also==null?new[]{"CustomField1"}:new[]{"CustomField1",also},
    filter=new[]{new{dimension="CustomEventName",values=new[]{code},operation="In"}},startTime=Stamp(end.AddDays(-span)),endTime=Stamp(end)};}
+
+ // Valeur d’une dimension dans une série découpée par plusieurs dimensions.
+ static string DimValue(Series s,string dimension,int index){
+  var d=s.breakdowns.FirstOrDefault(x=>x.dimension==dimension)??(s.breakdowns.Length>index?s.breakdowns[index]:null);
+  return d==null?"":d.displayValue??d.value;}
+ static string PlatformName(string raw){
+  switch(raw){case "Computer":return "PC";case "Phone":return "Téléphone";case "Tablet":return "Tablette";case "Console":return "Console";case "VR":return "Casque VR";default:return raw==""?"Autre":raw;}}
 
  static Dictionary<string,List<PointData>> Daily(Op res){
   var map=new Dictionary<string,List<PointData>>();
@@ -55,19 +66,29 @@ public partial class Pulse {
    var counts=Daily(await FunnelCall<Op>("metrics",EventQuery("BPEvent","CustomEventCount","OneDay",35),ct));
    var users=Daily(await FunnelCall<Op>("metrics",EventQuery("BPEvent","CustomEventCountUser","OneDay",35),ct));
    var week=Daily(await FunnelCall<Op>("metrics",EventQuery("BPEvent","CustomEventCountUser","None",7),ct));
+   var sums=Daily(await FunnelCall<Op>("metrics",EventQuery("BPEvent","CustomEventSumValue","None",7),ct));
+   var split=await FunnelCall<Op>("metrics",EventQuery("BPEvent","CustomEventCountUser","None",7,"Platform"),ct);
    ct.ThrowIfCancellationRequested();
+   var platforms=new Dictionary<string,Dictionary<string,double>>();
+   foreach(var s in split.response.values??new Series[0]){
+    if(s.breakdowns==null||s.breakdowns.Length<2)continue;
+    var p=(s.dataPoints??new PointData[0]).FirstOrDefault(x=>x.value.HasValue&&x.status!="NotStatisticallySignificant");if(p==null)continue;
+    string name=DimValue(s,"CustomField1",0),platform=PlatformName(DimValue(s,"Platform",1));
+    if(!platforms.ContainsKey(name))platforms[name]=new Dictionary<string,double>();
+    double n;platforms[name].TryGetValue(platform,out n);platforms[name][platform]=n+p.value.Value;}
    eventCounts=counts;eventUsers=users;eventWeekUsers=week.ToDictionary(p=>p.Key,p=>p.Value[0].value.Value);
+   eventSums=sums.ToDictionary(p=>p.Key,p=>p.Value[0].value.Value);eventPlatforms=platforms;
    eventStatus=counts.Count==0?"Aucun événement reçu. Appelle Pulse.Event(player, \"Code\") depuis un script serveur.":"35 derniers jours   ·   données quotidiennes Roblox en UTC";
    eventStats=EventStats();
    foreach(var st in eventStats)if(st.drop&&eventAlerted.Add(st.shift))Alert("Événement en chute",st.shift);
   }catch(Exception e){if(ct.IsCancellationRequested)return;eventStatus=Explain(e);}
-  // Événements personnalisés envoyés par le jeu sans passer par Brique Pulse, si l’API accepte ce découpage.
+  // Noms des autres événements personnalisés du jeu : Roblox ne permet pas de découper par nom,
+  // seulement de lister les noms existants.
   try{
-   var res=await FunnelCall<Op>("metrics",new{metric="CustomEventCount",granularity="None",breakdown=new[]{"CustomEventName"},startTime=Stamp(end.AddDays(-7)),endTime=Stamp(end)},ct);
+   var res=await FunnelCall<Discovery>("dimension-values",new{metric="CustomEventCount",dimensions=new[]{"CustomEventName"},startTime=Stamp(end.AddDays(-7)),endTime=Stamp(end)},ct);
    ct.ThrowIfCancellationRequested();
-   nativeEvents=(res.response.values??new Series[0]).Where(s=>s.breakdowns!=null&&s.breakdowns.Length>0&&!Label(s).StartsWith("BP"))
-    .Select(s=>new{name=Label(s),p=(s.dataPoints??new PointData[0]).FirstOrDefault(x=>x.value.HasValue)}).Where(x=>x.p!=null)
-    .OrderByDescending(x=>x.p.value.Value).Take(15).Select(x=>x.name+"   ·   "+Num(x.p.value.Value)).ToList();
+   nativeEvents=(res.response.values??new List<DimensionGroup>()).SelectMany(x=>x.values??new Dim[0]).Select(x=>x.displayValue??x.value)
+    .Where(x=>!String.IsNullOrEmpty(x)&&!x.StartsWith("BP")).Distinct().Take(30).ToList();
   }catch{if(ct.IsCancellationRequested)return;nativeEvents.Clear();}}
 
  // Chute ou envolée de la dernière journée face à la moyenne des 7 jours précédents.
@@ -101,8 +122,10 @@ public partial class Pulse {
      st.users=recent.Average(p=>p.value.Value);
      var dau=recent.Where(r=>active.ContainsKey(r.time)).Select(r=>active[r.time]).ToList();
      if(dau.Count>0&&dau.Average()>0)st.reach=Math.Min(1,st.users/dau.Average());}}
-   double unique;
-   if(eventWeekUsers.TryGetValue(pair.Key,out unique)&&unique>0)st.perPlayer=st.week/unique;
+   double unique,sum;Dictionary<string,double> platforms;
+   if(eventWeekUsers.TryGetValue(pair.Key,out unique)&&unique>0){st.unique=unique;st.perPlayer=st.week/unique;}
+   if(eventSums.TryGetValue(pair.Key,out sum))st.sum=sum;
+   if(eventPlatforms.TryGetValue(pair.Key,out platforms))st.platforms=platforms;
    bool drop;st.shift=EventShift(pair.Key,pair.Value,out drop);st.drop=drop;
    list.Add(st);}
   return list.OrderByDescending(s=>s.week).ToList();}
@@ -200,7 +223,7 @@ public partial class Pulse {
    back.MouseEnter+=delegate{if(!on)back.Background=B(hover);};back.MouseLeave+=delegate{back.Background=idle;};
    back.MouseLeftButtonUp+=delegate{eventPick=on?null:st.name;Draw();};
    var cells=new UIElement[]{
-    H(st.drop?(UIElement)new Ellipse{Width=7,Height=7,Fill=B(red),Margin=new Thickness(0,0,8,0)}:Gap(0),T(st.name,14,on?accent:white,on)),
+    H(st.drop?(UIElement)new Ellipse{Width=7,Height=7,Fill=B(red),Margin=new Thickness(0,0,8,0)}:Gap(0),st.HasValue?(UIElement)V(T(st.name,14,on?accent:white,on),T("valeur "+Num(Math.Round(st.sum)),11,muted)):T(st.name,14,on?accent:white,on)),
     Big(Num(st.week),15),
     st.prev>0?(UIElement)Pill(Change(st.week,st.prev),Tone(st.week,st.prev)):T("nouveau",12,muted),
     T(st.users<0?"—":Num(Math.Round(st.users)),14,white),
@@ -232,6 +255,16 @@ public partial class Pulse {
    var count=new Metric("Event","Déclenchements par jour");count.points.AddRange(pick.daily);
    var people=new Metric("EventUsers","Joueurs par jour");people.points.AddRange(pick.people);
    v.Children.Add(Row(T(pick.name+"   ·   30 derniers jours",17,white,true),Btn("Fermer",()=>{eventPick=null;Draw();})));v.Children.Add(Gap(10));
+   var facts=new List<FrameworkElement>();
+   if(pick.HasValue){
+    facts.Add(Box(V(Caption("Valeur totale · 7 j"),Gap(8),Big(Num(Math.Round(pick.sum)),24))));
+    facts.Add(Box(V(Caption("Par déclenchement"),Gap(8),Big(Num(pick.sum/Math.Max(1,pick.week)),24))));
+    if(pick.unique>0)facts.Add(Box(V(Caption("Par joueur · 7 j"),Gap(8),Big(Num(pick.sum/pick.unique),24))));}
+   if(pick.platforms.Count>0){
+    double all=Math.Max(1,pick.platforms.Values.Sum());var pv=V(Caption("Joueurs par appareil · 7 j"));
+    foreach(var pair in pick.platforms.OrderByDescending(x=>x.Value)){pv.Children.Add(Gap(8));pv.Children.Add(Row(T(pair.Key,13,white),T(Num(pair.Value/all," %"),13,muted)));}
+    facts.Add(Box(pv));}
+   if(facts.Count>0){v.Children.Add(Tiles(Compact()?2:facts.Count,facts.ToArray()));v.Children.Add(Gap());}
    v.Children.Add(Tiles(Compact()?1:2,Chart(count,30),Chart(people,30)));}
 
   // Entonnoirs d’événements.
@@ -264,20 +297,22 @@ public partial class Pulse {
 
   return WithNative(v);}
  StackPanel WithNative(StackPanel v){
-  if(nativeEvents.Count>0){v.Children.Add(Gap());v.Children.Add(Listing("Autres événements envoyés par ton jeu   ·   7 jours",nativeEvents));}
+  if(nativeEvents.Count>0){v.Children.Add(Gap());v.Children.Add(Listing("Autres événements personnalisés de ton jeu   ·   7 jours",nativeEvents));v.Children.Add(Gap(6));v.Children.Add(T("Envoyés sans Brique Pulse. Roblox n’en donne que les noms ici : leurs chiffres sont sur le Creator Hub.",12,muted));}
   return v;}
 
  // Lignes pour le rapport, l’assistant et le serveur MCP.
  IEnumerable<string> EventLines(){
   foreach(var s in eventStats.Take(15))
-   yield return s.name+"   ·   "+Num(s.week)+" en 7 jours"+(s.prev>0?" ("+Change(s.week,s.prev)+")":"")+(s.reach>=0?"   ·   "+Num(s.reach," %")+" des joueurs actifs":"")+(s.drop?"   ·   chute hier":"");}
+   yield return s.name+"   ·   "+Num(s.week)+" en 7 jours"+(s.prev>0?" ("+Change(s.week,s.prev)+")":"")+(s.reach>=0?"   ·   "+Num(s.reach," %")+" des joueurs actifs":"")+(s.HasValue?"   ·   valeur "+Num(Math.Round(s.sum)):"")+(s.drop?"   ·   chute hier":"");}
 
  void DemoEvents(){
   ClearEvents();
   var rng=new Random(21);var end=DateTime.UtcNow.Date;
   var plan=new[]{
    Tuple.Create("ShopOpened",2600.0,2.4),Tuple.Create("PetHatched",1700.0,3.1),Tuple.Create("QuestStarted",1900.0,1.3),Tuple.Create("TutorialDone",1450.0,1.0),
-   Tuple.Create("QuestCompleted",1200.0,1.2),Tuple.Create("FirstMission",840.0,1.0),Tuple.Create("BossDefeated",310.0,1.1),Tuple.Create("InviteSent",160.0,1.4)};
+   Tuple.Create("QuestCompleted",1200.0,1.2),Tuple.Create("FirstMission",840.0,1.0),Tuple.Create("BossDefeated",310.0,1.1),Tuple.Create("InviteSent",160.0,1.4),
+   Tuple.Create("CoinsCollected",5200.0,4.6)};
+  var devices=new[]{Tuple.Create("Téléphone",.52),Tuple.Create("PC",.31),Tuple.Create("Tablette",.11),Tuple.Create("Console",.06)};
   foreach(var e in plan){
    var counts=new List<PointData>();var users=new List<PointData>();
    for(int d=35;d>=1;d--){
@@ -287,8 +322,13 @@ public partial class Pulse {
     v=Math.Round(v);
     counts.Add(new PointData{time=end.AddDays(-d),value=v});users.Add(new PointData{time=end.AddDays(-d),value=Math.Round(v/e.Item3)});}
    eventCounts[e.Item1]=counts;eventUsers[e.Item1]=users;
-   eventWeekUsers[e.Item1]=Math.Round(users.Skip(28).Sum(p=>p.value.Value)*.58);}
-  nativeEvents.Add("CoinsCollected   ·   48 210");nativeEvents.Add("LevelUp   ·   6 932");
+   eventWeekUsers[e.Item1]=Math.Round(users.Skip(28).Sum(p=>p.value.Value)*.58);
+   double week=counts.Skip(28).Sum(p=>p.value.Value);
+   eventSums[e.Item1]=e.Item1=="CoinsCollected"?Math.Round(week*24.6):week;
+   var split=new Dictionary<string,double>();int k=0;
+   foreach(var d in devices){split[d.Item1]=Math.Round(eventWeekUsers[e.Item1]*d.Item2*(e.Item1=="BossDefeated"&&k==0?.6:1));k++;}
+   eventPlatforms[e.Item1]=split;}
+  nativeEvents.Add("DailyLogin");nativeEvents.Add("EmoteUsed");
   eventStatus="Exemples fictifs   ·   35 derniers jours";
   eventStats=EventStats();}
 

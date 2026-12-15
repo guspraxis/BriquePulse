@@ -86,4 +86,73 @@ public partial class Pulse {
   m.Background=B(panel);m.Foreground=B(white);m.BorderBrush=B(edge);m.Padding=new Thickness(4);
   foreach(var item in m.Items){var mi=item as MenuItem;if(mi!=null){mi.Foreground=B(white);mi.Padding=new Thickness(6,6,10,6);}}}
 
+ // Contrôles natifs (listes déroulantes, barres de défilement, dates) : sans ce thème, Windows les dessine en gris clair.
+ static ResourceDictionary Skin(){
+  const string x=@"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:p='clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework'>
+ <SolidColorBrush x:Key='bpPanel' Color='#1B1A18'/><SolidColorBrush x:Key='bpEdge' Color='#2D2A27'/><SolidColorBrush x:Key='bpRaised' Color='#24221F'/>
+ <SolidColorBrush x:Key='bpText' Color='#ECE8E1'/><SolidColorBrush x:Key='bpMuted' Color='#9C968D'/><SolidColorBrush x:Key='bpAccent' Color='#D9623B'/>
+ <ControlTemplate x:Key='bpToggle' TargetType='ToggleButton'>
+  <Border x:Name='b' Background='{StaticResource bpRaised}' BorderBrush='{StaticResource bpEdge}' BorderThickness='1' CornerRadius='6'>
+   <Path HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,11,0' Data='M0,0 L4,4 L8,0' Stroke='{StaticResource bpMuted}' StrokeThickness='1.5' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
+  </Border>
+  <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='#4A453F'/></Trigger>
+   <Trigger Property='IsChecked' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='{StaticResource bpAccent}'/></Trigger></ControlTemplate.Triggers>
+ </ControlTemplate>
+ <Style TargetType='ComboBox'>
+  <Setter Property='Foreground' Value='{StaticResource bpText}'/><Setter Property='FontSize' Value='13'/><Setter Property='MinHeight' Value='34'/>
+  <Setter Property='Cursor' Value='Hand'/>
+  <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ComboBox'>
+   <Grid>
+    <ToggleButton Template='{StaticResource bpToggle}' Focusable='False' IsChecked='{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}' ClickMode='Press'/>
+    <ContentPresenter IsHitTestVisible='False' Margin='12,0,30,0' VerticalAlignment='Center' Content='{TemplateBinding SelectionBoxItem}' ContentTemplate='{TemplateBinding SelectionBoxItemTemplate}'/>
+    <Popup x:Name='PART_Popup' IsOpen='{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}' Placement='Bottom' AllowsTransparency='True' Focusable='False' PopupAnimation='Fade'>
+     <Border Margin='0,4,0,0' MinWidth='{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}' MaxHeight='{TemplateBinding MaxDropDownHeight}' Background='{StaticResource bpPanel}' BorderBrush='{StaticResource bpEdge}' BorderThickness='1' CornerRadius='6' Padding='4'>
+      <ScrollViewer><ItemsPresenter/></ScrollViewer>
+     </Border>
+    </Popup>
+   </Grid>
+  </ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <Style TargetType='ComboBoxItem'>
+  <Setter Property='Foreground' Value='{StaticResource bpText}'/><Setter Property='Cursor' Value='Hand'/>
+  <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ComboBoxItem'>
+   <Border x:Name='b' Background='Transparent' CornerRadius='4' Padding='9,6,9,6'><ContentPresenter/></Border>
+   <ControlTemplate.Triggers><Trigger Property='IsHighlighted' Value='True'><Setter TargetName='b' Property='Background' Value='{StaticResource bpRaised}'/></Trigger>
+    <Trigger Property='IsSelected' Value='True'><Setter Property='Foreground' Value='{StaticResource bpAccent}'/></Trigger></ControlTemplate.Triggers>
+  </ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <Style TargetType='ScrollBar'>
+  <Setter Property='Width' Value='10'/><Setter Property='MinWidth' Value='10'/>
+  <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
+   <Track x:Name='PART_Track' IsDirectionReversed='True'>
+    <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'>
+     <Border x:Name='t' Background='#3A3632' CornerRadius='3' Margin='2,2,2,2'/>
+     <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='t' Property='Background' Value='#57514A'/></Trigger></ControlTemplate.Triggers>
+    </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+   </Track>
+  </ControlTemplate></Setter.Value></Setter>
+  <Style.Triggers><Trigger Property='Orientation' Value='Horizontal'>
+   <Setter Property='Width' Value='Auto'/><Setter Property='MinWidth' Value='0'/><Setter Property='Height' Value='10'/><Setter Property='MinHeight' Value='10'/>
+   <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
+    <Track x:Name='PART_Track' IsDirectionReversed='False'>
+     <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border Background='#3A3632' CornerRadius='3' Margin='2'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+    </Track>
+   </ControlTemplate></Setter.Value></Setter>
+  </Trigger></Style.Triggers>
+ </Style>
+ <Style TargetType='DatePicker'>
+  <Setter Property='Background' Value='{StaticResource bpRaised}'/><Setter Property='BorderBrush' Value='{StaticResource bpEdge}'/><Setter Property='Foreground' Value='{StaticResource bpText}'/>
+ </Style>
+ <Style TargetType='p:DatePickerTextBox'>
+  <Setter Property='Foreground' Value='{StaticResource bpText}'/><Setter Property='CaretBrush' Value='{StaticResource bpAccent}'/>
+  <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='p:DatePickerTextBox'>
+   <Border Background='Transparent' Padding='4,2,4,2'><ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center'/></Border>
+  </ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <Style TargetType='ToolTip'>
+  <Setter Property='Background' Value='{StaticResource bpPanel}'/><Setter Property='Foreground' Value='{StaticResource bpText}'/><Setter Property='BorderBrush' Value='{StaticResource bpEdge}'/><Setter Property='Padding' Value='8,5,8,5'/>
+ </Style>
+</ResourceDictionary>";
+  return (ResourceDictionary)System.Windows.Markup.XamlReader.Parse(x);}
+
 }

@@ -484,7 +484,7 @@ public partial class Pulse : Window {
  ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
  Thread.CurrentThread.CurrentCulture=new CultureInfo("fr-FR");
  if(args.Length==2&&args[0]=="--mcp")return Mcp(args[1]);
- var app=new Application();
+ var app=new Application();app.Resources.MergedDictionaries.Add(Skin());
  var win=new Pulse();
  #if TEST
  try{

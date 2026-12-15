@@ -144,7 +144,7 @@ public partial class Pulse : Window {
  if(ct.IsCancellationRequested)return;}
  await LoadFunnels(ct);if(ct.IsCancellationRequested)return;
  notice="Analyse des parcours…";await Details(ct);if(ct.IsCancellationRequested)return;
- await RecentSignals(ct);if(ct.IsCancellationRequested)return;await LoadErrorTrends(ct);if(ct.IsCancellationRequested)return;updating=false;notice="";Archive();ShareIfActive();RefreshScreen();}}
+ await RecentSignals(ct);if(ct.IsCancellationRequested)return;await LoadErrorTrends(ct);if(ct.IsCancellationRequested)return;notice="Analyse des événements…";await LoadEvents(ct);if(ct.IsCancellationRequested)return;updating=false;notice="";Archive();ShareIfActive();RefreshScreen();}}
 
  void Sample(){
  game=new Game{name="Sky Island Brawl",playing=347,visits=1248932,favoritedCount=48032};last=DateTime.UtcNow;
@@ -232,7 +232,7 @@ public partial class Pulse : Window {
  return Box(v);}
  void RefreshScreen(){
  if(page==15||(page==12&&editing))return;
- if(page==8||page==13||page==14||page==16)return;
+ if(page==8||page==13||page==14||page==16||EventsBusy())return;
  Draw();}
  void Draw(){
  Enter();inDashboard=true;
@@ -245,7 +245,7 @@ public partial class Pulse : Window {
  if(warning!="")main.Children.Add(T(warning,13,red));
  main.Children.Add(Gap(19));
  var tabs=SectionTabs();if(tabs!=null){main.Children.Add(tabs);main.Children.Add(Gap(8));}
- if(page>0&&page<6){var range=H();foreach(int d in new[]{7,30}){int n=d;range.Children.Add(Btn(d+" j",()=>{days=n;Draw();},days==n));range.Children.Add(Gap(4));}main.Children.Add(range);main.Children.Add(Gap());}
+ if((page>0&&page<6)||page==17){var range=H();foreach(int d in new[]{7,30}){int n=d;range.Children.Add(Btn(d+" j",()=>{days=n;Draw();},days==n));range.Children.Add(Gap(4));}main.Children.Add(range);main.Children.Add(Gap());}
  if(page==0){
  var now=live.points.LastOrDefault();
  var items=new List<FrameworkElement>();
@@ -261,6 +261,7 @@ public partial class Pulse : Window {
  else if(page==14)main.Children.Add(AgentPage());
  else if(page==15)main.Children.Add(BridgePage());
  else if(page==16)main.Children.Add(PeriodView());
+ else if(page==17)main.Children.Add(EventsView());
  else if(page==8)main.Children.Add(HistoryView());
  else if(page>=7)main.Children.Add(Explore());else if(page==6)main.Children.Add(FunnelView());else if(page==4)main.Children.Add(Tiles(2,metrics.Skip(12).Take(4).Select(Ranking).ToArray()));
  else{
@@ -352,11 +353,10 @@ public partial class Pulse : Window {
  FrameworkElement FunnelView(){
  var view=V(T("Parcours des joueurs",21,white,true),Gap(5),T("7 jours terminés   ·   "+funnelStatus,13,muted));
  foreach(var f in funnels){
- var v=V(T(f.name,18,white,true),Gap(6),T(f.Loss(),14,orange,true));
- foreach(var s in f.steps){
- v.Children.Add(Gap(16));v.Children.Add(Row(T(s.Item1),T(Num(s.Item2)+" joueurs",14,white,true)));
- v.Children.Add(Gap(5));v.Children.Add(new ProgressBar{Maximum=Math.Max(1,f.steps.Max(x=>x.Item2)),Value=s.Item2,Height=9,Foreground=B(blue),Background=B(bg),BorderThickness=new Thickness(0)});}
+ var v=V(T(f.name,18,white,true),Gap(6),T(f.Loss(),13,orange),Gap(16),FunnelBars(f));
  view.Children.Add(Gap());view.Children.Add(Box(v));}
+ view.Children.Add(Gap());
+ view.Children.Add(Box(Row(V(T("Entonnoirs à partir de tes événements",15,white,true),Gap(4),T("Sans Pulse.Step : choisis quelques événements Pulse.Event dans l’ordre.",13,muted)),Btn("Ouvrir Événements",()=>Open(17)))));
  return view;}
  string Snapshot(){
  var sb=new StringBuilder();
@@ -375,7 +375,7 @@ public partial class Pulse : Window {
  if(m.err!=null||m.points.Count==0)continue;
  var dt=m.points.Last().time;
  sb.AppendLine(m.label+" "+dt.ToString("dd MMM")+" : "+String.Join(", ",m.groups.SelectMany(s=>s.dataPoints.Where(p=>p.time==dt).Select(p=>new{label=Label(s),value=p.value.Value})).OrderByDescending(x=>x.value).Take(6).Select(x=>x.label+" "+Num(x.value))));}
- sb.AppendLine(InsightText());sb.AppendLine("Tunnels 7 jours · "+funnelStatus);
+ sb.AppendLine(InsightText());foreach(var line in EventLines())sb.AppendLine("Événement 7 jours · "+line);sb.AppendLine("Tunnels 7 jours · "+funnelStatus);
  foreach(var f in funnels){sb.AppendLine(f.name+" : "+String.Join(" → ",f.steps.Select(s=>s.Item1+" "+Num(s.Item2))));sb.AppendLine(f.Loss());}
  return sb.ToString();}
 
@@ -493,7 +493,7 @@ public partial class Pulse : Window {
  if(discovery.response.values[0].values[0].value!="Intro")throw new Exception("Funnel discovery");
  var op=new JavaScriptSerializer().Deserialize<Op>("{\"done\":true,\"response\":{\"values\":[{\"breakdowns\":[],\"dataPoints\":[{\"time\":\"2026-01-01T00:00:00Z\",\"value\":10000}]}]}}");
  if(op.response.values[0].dataPoints[0].time.ToUniversalTime().Day!=1)throw new Exception("date");
- for(int i=-1;i<17;i++){
+ for(int i=-1;i<18;i++){
  if(i==0){win.demo=true;win.Sample();win.DemoFunnels();}
  if(i>=0){win.page=i;win.selected=i==5?9:Math.Max(0,(i-1)*3);win.Draw();}
  var root=win.scroll;root.Measure(new Size(1080,810));root.Arrange(new Rect(0,0,1080,810));root.UpdateLayout();
@@ -512,6 +512,9 @@ public partial class Pulse : Window {
  var jump=new List<PointData>();for(int d=7;d>=1;d--)jump.Add(new PointData{time=DateTime.UtcNow.Date.AddDays(-d),value=d==1?40:3});
  if(ErrorJump("Sync",jump)==null||ErrorJump("Sync",jump.Take(6).ToList())!=null)throw new Exception("errors");
  if(!win.ZoneRisks().Any()||!win.ComparePeriods(win.periodA,win.periodB,7).Any()||win.PeakGrid()[5,18]==null||win.TrialVerdict()==null)throw new Exception("features");
+ var evs=win.EventStats();bool calm;
+ if(evs.Count!=8||!evs.Any(s=>s.drop&&s.name=="QuestCompleted")||evs.Count(s=>s.drop)!=1||evs.Any(s=>s.reach<0||s.reach>1||s.perPlayer<1)||win.EventFunnel("T|TutorialDone|FirstMission").steps.Count!=2||!win.EventLines().Any())throw new Exception("events");
+ if(EventShift("Calme",Enumerable.Range(0,10).Select(d=>new PointData{time=DateTime.UtcNow.Date.AddDays(d-10),value=100}).ToList(),out calm)!=null||calm)throw new Exception("event shift");
  if(win.Offers().Count()!=3||!win.Offers().First().Contains("StarterPack"))throw new Exception("offers");
  if(win.Trial().Count()!=2||!win.BeforeAfter().Any()||!win.Alerts().Any()||typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua")==null)throw new Exception("analysis");
  win.key="test-private-sentinel";
@@ -524,11 +527,12 @@ public partial class Pulse : Window {
  win.StopSharing();
  var persisted=Vault.Get<Desk>(win.space);
  if(persisted==null||persisted.history.Count!=win.desk.history.Count||persisted.boards.Count<1)throw new Exception("SQLite");
+ win.page=17;win.Draw();win.ClickLabel("Ajouter l’étape");if(win.funnelDraft.Count!=1)throw new Exception("event funnel draft");win.funnelDraft.Clear();
  win.page=12;win.Draw();win.ClickLabel("Personnaliser");win.ClickLabel("+ Vue");win.ClickLabel("Terminer");
  if(win.desk.boards.Count<2)throw new Exception("views");
  win.desk.boards.RemoveAt(win.desk.board);win.desk.board=0;win.StoreDesk();
  var html=win.ReportHtml();File.WriteAllText("work/report.html",html,new UTF8Encoding(false));
- if(html.Contains(win.key)||!html.Contains("Indicateurs")||!html.Contains("StarterPack")||!html.Contains("class=heat")||html.Contains("<script"))throw new Exception("report");
+ if(html.Contains(win.key)||!html.Contains("Indicateurs")||!html.Contains("StarterPack")||!html.Contains("class=heat")||!html.Contains("QuestCompleted")||!html.Contains("Premiers pas")||html.Contains("<script"))throw new Exception("report");
  if(win.Snapshot().Contains(win.key)||!win.Snapshot().Contains("562 joueurs"))throw new Exception("snapshot");
  win.Login();
  win.ClickLabel("Connecter mon compte");

@@ -108,11 +108,21 @@ function Pulse.Step(player,n)
     if ok then s.last = n end
     return ok
 end
+-- Un code absent de la liste du plugin est ignoré : un avertissement unique le signale dans la sortie.
+local warned = {}
+local function declared(code)
+    if allowed[code] then return true end
+    if not warned[code] then
+        warned[code] = true
+        warn("Brique Pulse: code non déclaré, ajoute-le dans le plugin puis mets à jour les scripts :",tostring(code))
+    end
+    return false
+end
 function Pulse.Event(player,code)
-    if allowed[code] then log(player,"BPEvent",code) end
+    if declared(code) then log(player,"BPEvent",code) end
 end
 function Pulse.Error(player,code)
-    if allowed[code] then log(player,"BPError",code) end
+    if declared(code) then log(player,"BPError",code) end
 end
 -- Offre affichée au joueur (une fois par session et par produit), puis achat confirmé.
 -- Appelle Purchase uniquement après la validation de l’achat par Roblox (ProcessReceipt ou fin d’achat réussie).

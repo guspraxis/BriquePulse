@@ -11,5 +11,5 @@ if ($Test) {
   $target = '/target:exe'
   $flags += '/define:TEST'
 }
-& $compiler @flags $target "/win32icon:$PSScriptRoot\Brique.ico" "/resource:$PSScriptRoot\ReleaseKey.xml,ReleaseKey.xml" "/resource:$PSScriptRoot\BriqueStudio.lua,BriqueStudio.lua" "/out:$out" "$PSScriptRoot\BriquePulse.cs" "$PSScriptRoot\Dashboard.cs" "$PSScriptRoot\Connect.cs" "$PSScriptRoot\Onboarding.cs" "$PSScriptRoot\Release.cs" "$PSScriptRoot\Analysis.cs" "$PSScriptRoot\Bridge.cs" "$PSScriptRoot\Watch.cs" "$PSScriptRoot\Agent.cs" "$PSScriptRoot\Workspace.cs" "$PSScriptRoot\Alerts.cs" "$PSScriptRoot\Report.cs" "$PSScriptRoot\Features.cs" "$PSScriptRoot\Theme.cs"
+& $compiler @flags $target "/win32icon:$PSScriptRoot\Brique.ico" "/resource:$PSScriptRoot\ReleaseKey.xml,ReleaseKey.xml" "/resource:$PSScriptRoot\BriqueStudio.lua,BriqueStudio.lua" "/out:$out" "$PSScriptRoot\BriquePulse.cs" "$PSScriptRoot\Dashboard.cs" "$PSScriptRoot\Connect.cs" "$PSScriptRoot\Onboarding.cs" "$PSScriptRoot\Release.cs" "$PSScriptRoot\Analysis.cs" "$PSScriptRoot\Bridge.cs" "$PSScriptRoot\Watch.cs" "$PSScriptRoot\Agent.cs" "$PSScriptRoot\Workspace.cs" "$PSScriptRoot\Alerts.cs" "$PSScriptRoot\Report.cs" "$PSScriptRoot\Features.cs" "$PSScriptRoot\Theme.cs" "$PSScriptRoot\Events.cs"
 if ($LASTEXITCODE) {exit 1}

@@ -31,10 +31,11 @@ public partial class Pulse {
  string[] signals={"BPZone","BPExit","BPError","BPExposure","BPSuccess","BPEvent","BPBuild","BPOffer","BPPurchase"};
  static bool UniqueUsers(string code){return code=="BPExposure"||code=="BPSuccess"||code=="BPOffer"||code=="BPPurchase";}
  void ClearDetails(){
- custom.Clear();benchmarks.Clear();memory.Clear();errorTrends.Clear();errorAlerted.Clear();note="";avatar=null;lastAlert="";
+ custom.Clear();benchmarks.Clear();memory.Clear();errorTrends.Clear();errorAlerted.Clear();ClearEvents();note="";avatar=null;lastAlert="";
  foreach(var m in new[]{versions,devices,crashes}){m.groups.Clear();m.points.Clear();m.err=null;}
  change=DateTime.UtcNow.Date.AddDays(-8);}
  void DemoDetails(){
+ DemoEvents();
  foreach(var code in signals)custom[code]=new Dictionary<string,double>();
  for(int x=0;x<8;x++)for(int y=0;y<8;y++){
  custom["BPZone"][x+"_"+y]=Math.Round(850*Math.Exp(-.12*((x-3)*(x-3)+(y-4)*(y-4))));

@@ -33,6 +33,7 @@ public partial class Pulse {
  public List<string> reached=new List<string>();
  public Dictionary<string,double> hourly=new Dictionary<string,double>();
  public Dictionary<string,int> hourlyN=new Dictionary<string,int>();
+ public List<string> eventFunnels=new List<string>();
  public int board;
 }
  Desk desk;

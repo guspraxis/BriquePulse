@@ -52,9 +52,10 @@ public partial class Pulse {
    b.Append("</tr>");}
   return b.Append("</table><p class=muted>Maximum "+Esc(Num(max))+"</p></div>").ToString();}
 
- string FunnelHtml(){
+ string FunnelHtml(){return FunnelHtml(funnels);}
+ string FunnelHtml(IEnumerable<Funnel> list){
   var b=new StringBuilder();
-  foreach(var f in funnels){
+  foreach(var f in list.Where(x=>x.steps.Count>0)){
    double top=Math.Max(1,f.steps.Max(s=>s.Item2));
    b.Append("<div class=funnel><h3>"+Esc(f.name)+"</h3><p class=warn>"+Esc(f.Loss())+"</p>");
    foreach(var s in f.steps)
@@ -87,6 +88,9 @@ public partial class Pulse {
    b.Append(Section("Tests A/B · 7 jours",verdict==null?Trial():Trial().Concat(new[]{verdict}),"Aucune variante mesurée."));
    var maps=HeatTable("BPZone","Fréquentation","70,152,255")+HeatTable("BPExit","Départs","255,123,83");
    if(maps!="")b.Append("<section><h2>Carte du jeu · 7 jours</h2><p class=muted>Grille X/Z de 8 × 8 cases réglée dans le plugin.</p><div class=maps>"+maps+"</div>"+Section("Zones où les joueurs quittent le plus",ZoneRisks(),"—").Replace("<section>","<div>").Replace("</section>","</div>")+"</section>");
+   b.Append(Section("Événements · 7 jours",EventLines(),"Aucun événement Pulse.Event reçu."));
+   var eventFunnels=SavedEventFunnels().Select(EventFunnel).ToList();
+   if(eventFunnels.Count>0)b.Append("<section><h2>Entonnoirs d’événements · joueurs uniques sur 7 jours</h2><p class=muted>Approximation : Roblox ne donne pas l’ordre des actions d’un joueur.</p>"+FunnelHtml(eventFunnels)+"</section>");
    b.Append(Section("Erreurs signalées par le jeu · 7 jours",errorTrends.Concat(Lines("BPError")),"Aucun code d’erreur reçu."));
    if(desk!=null)b.Append(Section("Versions du jeu",VersionSummaries().Take(5),"Aucune version archivée."));}
   b.Append("<p class=muted>Les variations décrivent des corrélations, pas des causes. Vérifie les conclusions dans le Creator Dashboard avant de décider.</p></main></body></html>");

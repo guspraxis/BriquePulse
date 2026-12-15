@@ -51,7 +51,8 @@ public partial class Pulse {
  if(!VerifyRelease(bytes,signature))throw new InvalidDataException();
  var dir=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Local("updates")),release.tag_name)).FullName;
  var path=Path.Combine(dir,"BriquePulse.exe");
- if(!File.Exists(path)){using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(bytes,0,bytes.Length);}
+ // Une copie absente ou abîmée par un essai précédent est réécrite au lieu de bloquer la mise à jour.
+ if(!File.Exists(path)||!VerifyRelease(File.ReadAllBytes(path),signature))File.WriteAllBytes(path,bytes);
  if(!VerifyRelease(File.ReadAllBytes(path),signature))throw new InvalidDataException();return path;}
  static async Task<byte[]> Download(Release release,string name){
  var asset=release.assets.First(x=>x.name==name);

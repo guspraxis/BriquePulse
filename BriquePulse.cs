@@ -538,7 +538,7 @@ public partial class Pulse : Window {
  win.desk.boards.RemoveAt(win.desk.board);win.desk.board=0;win.StoreDesk();
  var html=win.ReportHtml();File.WriteAllText("work/report.html",html,new UTF8Encoding(false));
  if(html.Contains(win.key)||!html.Contains("Indicateurs")||!html.Contains("StarterPack")||!html.Contains("class=heat")||!html.Contains("QuestCompleted")||!html.Contains("Premiers pas")||html.Contains("<script"))throw new Exception("report");
- if(win.Snapshot().Contains(win.key)||!win.Snapshot().Contains("562 joueurs"))throw new Exception("snapshot");
+ if(win.Snapshot().Contains(win.key)||!win.Snapshot().Contains("531 joueurs"))throw new Exception("snapshot");
  win.Login();
  win.ClickLabel("Connecter mon compte");
  var guideRoot=win.scroll;

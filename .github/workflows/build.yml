@@ -24,18 +24,6 @@ jobs:
           ./Compiler.ps1 -Test; if ($LASTEXITCODE) { exit 1 }
           & .\work\BriquePulseTest.exe | Write-Output
           if ($LASTEXITCODE) { exit 1 }
-      - name: Apercu temporaire
-        shell: powershell
-        run: |
-          foreach ($n in @("page21.png","page21-1.png","sim-21.png")) {
-            $f = "work\$n"
-            if (Test-Path $f) {
-              Write-Output "BEGIN $n"
-              $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f))
-              for ($i = 0; $i -lt $b.Length; $i += 3000) { Write-Output ("B64 " + $b.Substring($i, [Math]::Min(3000, $b.Length - $i))) }
-              Write-Output "END $n"
-            }
-          }
       - name: Conserver les captures des pages
         if: always()
         uses: actions/upload-artifact@v4

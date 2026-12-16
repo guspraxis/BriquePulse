@@ -13,7 +13,7 @@ using System.Security.Cryptography;
 using System.Reflection;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
-[assembly:AssemblyVersion("3.1.0.0")]
+[assembly:AssemblyVersion("3.2.0.0")]
 [assembly:AssemblyProduct("Brique Pulse")]
 class Setup{
  // Version unique : lue depuis AssemblyVersion pour éviter les oublis entre le titre, le dossier et l'assembly.

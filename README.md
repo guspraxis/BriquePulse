@@ -2,7 +2,7 @@
 
 [Installateur Windows](https://github.com/guspraxis/BriquePulse/releases/latest/download/BriqueSetup.exe) · [Version portable](https://github.com/guspraxis/BriquePulse/releases/latest/download/BriquePulse.exe)
 
-Windows 10 ou 11 avec .NET Framework 4.8 et SQLite système. L’installateur vérifie le programme intégré et le place dans LocalAppData/BriquePulse/v3.1.0. Il crée un raccourci Démarrer et, sur demande, un raccourci Bureau. Il inscrit Brique Pulse dans **Paramètres > Applications installées**. Pour désinstaller, ferme l’application puis choisis **Désinstaller** dans cette liste. La désinstallation retire les raccourcis et les dossiers de version, puis demande si les données de LocalAppData/BriquePulse doivent aussi être supprimées. Si tu les supprimes, la connexion Roblox enregistrée est d’abord révoquée.
+Windows 10 ou 11 avec .NET Framework 4.8 et SQLite système. L’installateur vérifie le programme intégré et le place dans LocalAppData/BriquePulse/v3.2.0. Il crée un raccourci Démarrer et, sur demande, un raccourci Bureau. Il inscrit Brique Pulse dans **Paramètres > Applications installées**. Pour désinstaller, ferme l’application puis choisis **Désinstaller** dans cette liste. La désinstallation retire les raccourcis et les dossiers de version, puis demande si les données de LocalAppData/BriquePulse doivent aussi être supprimées. Si tu les supprimes, la connexion Roblox enregistrée est d’abord révoquée.
 
 ## Utiliser ton assistant avec MCP
 

@@ -526,7 +526,7 @@ public partial class Pulse : Window {
  if(win.Checklist()==null)throw new Exception("checklist");
  Lay(win.scroll,1080,810);app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));Lay(win.scroll,1080,810);Shot(win.scroll,1080,810,"work/pageStart.png");
  win.demo=true;win.Draw();
- if(!Newer("v3.1.1")||Newer("v3.1.0")||!ValidDigest(new byte[0],"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")||ValidDigest(new byte[1],"sha256:wrong"))throw new Exception("update");
+ if(!Newer("v3.2.1")||Newer("v3.2.0")||Newer("v3.1.9")||!ValidDigest(new byte[0],"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")||ValidDigest(new byte[1],"sha256:wrong"))throw new Exception("update");
  if(Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")!="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")throw new Exception("PKCE");
  var steady=Enumerable.Range(0,40).Select(n=>new Tick{stamp=DateTime.UtcNow.AddMinutes(n-40),value=300}).ToList();
  if(LiveDrop(steady)!=null)throw new Exception("live alert false positive");

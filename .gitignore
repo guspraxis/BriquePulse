@@ -8,8 +8,10 @@
 !/Release.cs
 !/BriqueStudio.lua
 !/Compiler.ps1
+!/Publier.ps1
 !/BriquePulse.exe
 !/README.md
+!/A-FAIRE.md
 !/AGENTS.md
 !/Bridge.cs
 !/Watch.cs
@@ -21,3 +23,16 @@
 !/Brique.ico
 !/ReleaseKey.xml
 !/BriquePulse.sig
+!/.github/
+!/.github/workflows/
+!/.github/workflows/build.yml
+!/Alerts.cs
+!/Report.cs
+!/Features.cs
+!/Theme.cs
+!/Events.cs
+!/Stats.cs
+!/Ease.cs
+!/Simulation.cs
+!/Robux.cs
+!/TestModule.lua

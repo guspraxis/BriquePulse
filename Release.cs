@@ -18,7 +18,7 @@ using System.Diagnostics;
 using Path=System.IO.Path;
 public partial class Pulse {
 
- const string version="3.1.0";
+ const string version="3.2.0";
  const string github="https://github.com/guspraxis/BriquePulse/releases";
  class Package{public string name{get;set;}public string digest{get;set;}public string browser_download_url{get;set;}}
  class Release{public string tag_name{get;set;}public string body{get;set;}public Package[] assets{get;set;}}
@@ -35,7 +35,7 @@ public partial class Pulse {
  async void CheckRelease(object sender,RoutedEventArgs e){
  #if !TEST
  if(releases!=null)return;
- try{await ReadReleases();if(IsVisible&&releases.Any(r=>Newer(r.tag_name)))Title="Brique Pulse   •   Mise à jour disponible dans Versions";}catch{}
+ try{await ReadReleases();if(IsVisible&&releases.Any(r=>Newer(r.tag_name)))Title="Brique Pulse   •   Mise à jour disponible dans Plus › Mises à jour";}catch{}
  #else
  await Task.Yield();
  #endif
@@ -51,8 +51,34 @@ public partial class Pulse {
  if(!VerifyRelease(bytes,signature))throw new InvalidDataException();
  var dir=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Local("updates")),release.tag_name)).FullName;
  var path=Path.Combine(dir,"BriquePulse.exe");
- if(!File.Exists(path)){using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))file.Write(bytes,0,bytes.Length);}
- if(!VerifyRelease(File.ReadAllBytes(path),signature))throw new InvalidDataException();return path;}
+ // Une copie absente ou abîmée par un essai précédent est réécrite au lieu de bloquer la mise à jour.
+ if(!File.Exists(path)||!VerifyRelease(File.ReadAllBytes(path),signature))File.WriteAllBytes(path,bytes);
+ if(!VerifyRelease(File.ReadAllBytes(path),signature))throw new InvalidDataException();
+ // Sans cela, le menu Démarrer relancerait l’ancienne version après la mise à jour.
+ try{Retarget(path,release.tag_name.Substring(1));}catch{}
+ return path;}
+ const string UninstallKey=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\BriquePulse";
+ static void Retarget(string path,string newVersion){
+ var root=Path.GetDirectoryName(Local("session"))+Path.DirectorySeparatorChar;
+ var type=Type.GetTypeFromProgID("WScript.Shell");
+ if(type!=null){
+ var shell=Activator.CreateInstance(type);
+ try{
+ foreach(var where in new[]{Environment.SpecialFolder.Programs,Environment.SpecialFolder.DesktopDirectory}){
+ var link=Path.Combine(Environment.GetFolderPath(where),"Brique Pulse.lnk");
+ if(!File.Exists(link))continue;
+ var shortcut=type.InvokeMember("CreateShortcut",System.Reflection.BindingFlags.InvokeMethod,null,shell,new object[]{link});
+ var kind=shortcut.GetType();
+ Func<string,object> get=name=>kind.InvokeMember(name,System.Reflection.BindingFlags.GetProperty,null,shortcut,null);
+ Action<string,object> set=(name,value)=>kind.InvokeMember(name,System.Reflection.BindingFlags.SetProperty,null,shortcut,new[]{value});
+ var target=get("TargetPath") as string;
+ // Uniquement les raccourcis de Brique Pulse : un raccourci du même nom vers autre chose n’est pas touché.
+ if(target==null||!target.StartsWith(root,StringComparison.OrdinalIgnoreCase))continue;
+ set("TargetPath",path);set("WorkingDirectory",Path.GetDirectoryName(path));set("IconLocation",path+",0");
+ kind.InvokeMember("Save",System.Reflection.BindingFlags.InvokeMethod,null,shortcut,null);}
+ }finally{System.Runtime.InteropServices.Marshal.ReleaseComObject(shell);}}
+ using(var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(UninstallKey,true)){
+ if(key!=null){key.SetValue("DisplayVersion",newVersion);key.SetValue("DisplayIcon",path+",0");}}}
  static async Task<byte[]> Download(Release release,string name){
  var asset=release.assets.First(x=>x.name==name);
  if(!Newer(release.tag_name)||asset.browser_download_url!=github+"/download/"+release.tag_name+"/"+name)throw new InvalidDataException();
@@ -79,10 +105,10 @@ public partial class Pulse {
  MessageBox.Show("Place le fichier dans le dossier Plugins de Studio si nécessaire, puis redémarre Studio. Clique sur Brique Pulse et vérifie les événements avant de confirmer l’ajout au jeu.");
  }catch{MessageBox.Show("Impossible d’enregistrer le plugin.");}}
  async void ReleasePage(){
- var content=V(T("Brique Pulse   /   "+version,22,white,true),Gap(),Btn("Enregistrer le plugin Roblox Studio",SavePlugin,true),Gap(),Btn("Voir les publications GitHub   ↗",()=>Link(github)),Gap());
+ var content=V(T("Brique Pulse   /   "+version,22,white,true),Gap(),Btn("Enregistrer le plugin Roblox Studio",SavePlugin,true),Gap(),Btn("Voir les publications GitHub   ↗",()=>Link(github)),Gap(6),Btn("Confidentialité et conditions   ↗",()=>Link("https://guspraxis.github.io/brique-pulse/confidentialite.html")),Gap(6),Btn("Exporter un diagnostic",SaveDiagnostic),Gap());
  var status=T("Vérification…",14,muted);content.Children.Add(status);
  content.Margin=new Thickness(22);
- var win=new Window{Title="Versions et mises à jour",Width=570,Height=510,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=B(bg),Content=new ScrollViewer{Content=content}};
+ var win=new Window{Title="Versions et mises à jour",Width=570,Height=510,Owner=IsVisible?this:null,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=B(bg),Content=new ScrollViewer{Content=content}};
  win.Show();
  try{
  await ReadReleases();var next=releases.FirstOrDefault(x=>Newer(x.tag_name));
@@ -96,4 +122,27 @@ public partial class Pulse {
  foreach(var r in releases){content.Children.Add(Gap());content.Children.Add(Box(V(T(r.tag_name,16,blue,true),Gap(),T(r.body??"",14))));}}
  catch{status.Text="Historique indisponible. Réessaie plus tard.";}}
 
+ // Diagnostic pour le support : versions, état des chargements et erreurs. Jamais de clé, de jeton, de webhook ni de chiffre du jeu.
+ string Diagnostic(){
+  var sb=new StringBuilder();
+  sb.AppendLine("Diagnostic Brique Pulse "+version+"   ·   "+DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm")+" UTC");
+  sb.AppendLine("Windows "+Environment.OSVersion.Version+(Environment.Is64BitOperatingSystem?" 64 bits":" 32 bits")+"   ·   CLR "+Environment.Version+"   ·   "+System.Globalization.CultureInfo.CurrentUICulture.Name);
+  sb.AppendLine("Mode : "+(demo?"démonstration":id==""?"aucun jeu":key!=""?"statistiques privées":"données publiques")+(id!=""&&!demo?"   ·   jeu "+id:""));
+  sb.AppendLine("Discord : "+(Webhook()!=null?"configuré":"non configuré")+"   ·   démarrage avec Windows : "+(ReadAutostart()!=null?"oui":"non")+"   ·   page "+page);
+  if(warning!="")sb.AppendLine("Avertissement : "+warning);
+  sb.AppendLine();sb.AppendLine("Chargements");
+  foreach(var line in new[]{"Événements : "+eventStatus,"Tunnels : "+funnelStatus,"Économie : "+economyStatus,"Progression : "+progressStatus,"Nouveaux joueurs : "+newcomerStatus,"Robux : "+robuxStatus,"Robux temps réel : "+(realtimeStatus==""?"—":realtimeStatus)})
+   sb.AppendLine("  "+line);
+  var errors=metrics.Where(m=>m.err!=null).ToList();
+  sb.AppendLine();sb.AppendLine(errors.Count==0?"Aucune erreur sur les séries Roblox.":"Séries en erreur");
+  foreach(var m in errors)sb.AppendLine("  "+m.label+" ("+m.code+(m.dim!=null?" / "+m.dim:"")+") : "+m.err);
+  return Regex.Replace(sb.ToString(),@"(?i)(bearer\s+|key=|token=)[^\s&]+","$1[masqué]");}
+
+ void SaveDiagnostic(){
+  var d=new Microsoft.Win32.SaveFileDialog{FileName="Diagnostic-Brique-Pulse.txt",Filter="Texte|*.txt"};
+  if(d.ShowDialog()!=true)return;
+  try{File.WriteAllText(d.FileName,Diagnostic(),new UTF8Encoding(true));}
+  catch{MessageBox.Show("Enregistrement impossible à cet endroit.","Brique Pulse");}}
+
 }
+

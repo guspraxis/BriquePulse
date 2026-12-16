@@ -1,0 +1,66 @@
+# Vérifie à chaque modification que l'application et l'installateur compilent sous Windows.
+# Les fichiers produits ne sont pas signés : la signature officielle reste faite à la main, hors de GitHub.
+name: Compilation
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler Brique Pulse
+        shell: powershell
+        run: ./Compiler.ps1; if ($LASTEXITCODE) { exit 1 }
+      - name: Autotests (vues, analyses, stockage, connexion)
+        shell: powershell
+        run: |
+          ./Compiler.ps1 -Test; if ($LASTEXITCODE) { exit 1 }
+          & .\work\BriquePulseTest.exe | Write-Output
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Conserver les captures des pages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-autotest
+          path: work/*.png
+          retention-days: 7
+      - name: Compiler l'installateur
+        shell: powershell
+        run: ./Setup.ps1 -SkipVerify; if ($LASTEXITCODE) { exit 1 }
+      - name: Conserver les fichiers compilés (non signés, pour test uniquement)
+        uses: actions/upload-artifact@v4
+        with:
+          name: brique-pulse-non-signe
+          path: |
+            BriquePulse.exe
+            BriqueSetup.exe
+          retention-days: 7
+      - name: Répétition de publication avec une clé jetable
+        shell: powershell
+        run: |
+          ./Publier.ps1 -NouvelleCle "$env:RUNNER_TEMP\cle-jetable.xml"
+          ./Publier.ps1 -Cle "$env:RUNNER_TEMP\cle-jetable.xml" -DejaTeste
+          if ($LASTEXITCODE) { exit 1 }
+
+  module-lua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Lua 5.4
+        run: sudo apt-get install -y lua5.4
+      - name: Tester le module du jeu avec un faux Roblox
+        run: lua5.4 TestModule.lua BriqueStudio.lua
+      - name: Vérifier que la version est la même partout
+        run: |
+          app=$(grep -oP 'const string version="\K[0-9.]+' Release.cs)
+          setup=$(grep -oP 'AssemblyVersion\("\K[0-9]+\.[0-9]+\.[0-9]+' BriqueSetup.cs)
+          plugin=$(head -1 BriqueStudio.lua | grep -oP 'Brique Pulse \K[0-9.]+')
+          echo "appli $app, installateur $setup, plugin $plugin"
+          test "$app" = "$setup" && test "$app" = "$plugin"

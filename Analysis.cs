@@ -28,19 +28,22 @@ public partial class Pulse {
  Metric crashes=new Metric("ClientCrashCount","Crashs par système","","OperatingSystem");
  string note="";
  DateTime change=DateTime.UtcNow.Date.AddDays(-8);
- string[] signals={"BPZone","BPExit","BPError","BPExposure","BPSuccess","BPEvent","BPBuild"};
+ string[] signals={"BPZone","BPExit","BPError","BPExposure","BPSuccess","BPEvent","BPBuild","BPOffer","BPPurchase"};
+ static bool UniqueUsers(string code){return code=="BPExposure"||code=="BPSuccess"||code=="BPOffer"||code=="BPPurchase";}
  void ClearDetails(){
- custom.Clear();benchmarks.Clear();memory.Clear();note="";avatar=null;lastAlert="";
+ custom.Clear();benchmarks.Clear();memory.Clear();errorTrends.Clear();errorAlerted.Clear();ClearEvents();ClearStats();ClearRobux();note="";avatar=null;lastAlert="";
  foreach(var m in new[]{versions,devices,crashes}){m.groups.Clear();m.points.Clear();m.err=null;}
  change=DateTime.UtcNow.Date.AddDays(-8);}
  void DemoDetails(){
+ DemoEvents();DemoStats();DemoRobux();
  foreach(var code in signals)custom[code]=new Dictionary<string,double>();
  for(int x=0;x<8;x++)for(int y=0;y<8;y++){
  custom["BPZone"][x+"_"+y]=Math.Round(850*Math.Exp(-.12*((x-3)*(x-3)+(y-4)*(y-4))));
  custom["BPExit"][x+"_"+y]=Math.Round(100*Math.Exp(-.22*((x-6)*(x-6)+(y-2)*(y-2))));}
- custom["BPError"]["TutorialTimeout"]=18;custom["BPEvent"]["FirstMission"]=842;custom["BPBuild"]["42"]=1240;
+ custom["BPError"]["TutorialTimeout"]=18;errorTrends.Clear();errorTrends.Add("TutorialTimeout   ·   14 hier contre 1 par jour en moyenne avant   ·   exemple");custom["BPEvent"]["FirstMission"]=842;custom["BPBuild"]["42"]=1240;
  custom["BPExposure"]["A"]=1160;custom["BPExposure"]["B"]=1200;
  custom["BPSuccess"]["A"]=420;custom["BPSuccess"]["B"]=516;
+ custom["BPOffer"]["StarterPack"]=2140;custom["BPPurchase"]["StarterPack"]=96;custom["BPOffer"]["VIP"]=860;custom["BPPurchase"]["VIP"]=21;custom["BPOffer"]["Boost2x"]=1530;
  benchmarks.Add("J1   ·   médiane 15 %   ·   90e percentile 27 %   ·   exemple");
  foreach(var m in new[]{versions,devices,crashes})for(int i=0;i<2;i++){
  var p=new PointData{value=m==crashes?18-10*i:47+10*i,time=DateTime.UtcNow.Date.AddDays(-1)};
@@ -65,7 +68,7 @@ public partial class Pulse {
  foreach(var code in signals){
  try{
  var end=DateTime.UtcNow.Date;
- var res=await FunnelCall<Op>("metrics",new{metric=code=="BPExposure"||code=="BPSuccess"?"CustomEventCountUser":"CustomEventCount",granularity="None",breakdown=new[]{"CustomField1"},filter=new[]{new{dimension="CustomEventName",values=new[]{code},operation="In"}},startTime=Stamp(end.AddDays(-7)),endTime=Stamp(end)},ct);
+ var res=await FunnelCall<Op>("metrics",new{metric=UniqueUsers(code)?"CustomEventCountUser":"CustomEventCount",granularity="None",breakdown=new[]{"CustomField1"},filter=new[]{new{dimension="CustomEventName",values=new[]{code},operation="In"}},startTime=Stamp(end.AddDays(-7)),endTime=Stamp(end)},ct);
  ct.ThrowIfCancellationRequested();
  var map=new Dictionary<string,double>();
  foreach(var s in res.response.values){
@@ -107,10 +110,19 @@ public partial class Pulse {
  for(int i=0;i<8;i++){grid.RowDefinitions.Add(new RowDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition());}
  for(int z=0;z<8;z++)for(int x=0;x<8;x++){
  double n;bool found=data.TryGetValue(x+"_"+z,out n);
- var c=code=="BPExit"?Color.FromRgb(255,123,83):Color.FromRgb(70,152,255);
- var cell=new Border{Margin=new Thickness(2),Height=36,CornerRadius=new CornerRadius(5),Background=found?new SolidColorBrush(c){Opacity=.12+.88*Math.Sqrt(n/max)}:B(bg),ToolTip="X "+x+" / Z "+z+"   ·   "+(found?Num(n):"—")};
+ var c=code=="BPExit"?C(accent):C(blue);
+ var cell=new Border{Margin=new Thickness(2),Height=36,CornerRadius=new CornerRadius(5),Background=found?new SolidColorBrush(c){Opacity=.12+.88*Math.Sqrt(n/max)}:B(bg),ToolTip=CellTip(x,z)};
  Grid.SetRow(cell,z);Grid.SetColumn(cell,x);grid.Children.Add(cell);}
  return Box(V(T(title,17,white,true),Gap(),grid,Gap(),T("Maximum   "+Num(max)+"    ·    survole une case",12,muted)));}
+ // Conversion par produit : joueurs uniques ayant acheté / joueurs uniques ayant vu l’offre, sur 7 jours.
+ IEnumerable<string> Offers(){
+ if(!custom.ContainsKey("BPOffer"))yield break;
+ foreach(var pair in custom["BPOffer"].Where(p=>p.Value>0).OrderByDescending(p=>p.Value).Take(12)){
+ double n=Count("BPPurchase",pair.Key);
+ yield return pair.Key+"     "+Num(n)+" acheteurs / "+Num(pair.Value)+" joueurs exposés     "+Num(n/pair.Value," %");}}
+ FrameworkElement OfferPanel(){
+ return V(Listing("Offres en jeu   ·   conversion sur 7 jours UTC",Offers(),"Aucune offre mesurée. Appelle Pulse.Offer quand le joueur voit une offre, puis Pulse.Purchase après un achat validé."),Gap(6),
+ T("Joueurs uniques sur la période. Une offre vue mais jamais achetée apparaît à 0 %. Les petits effectifs varient beaucoup d’une semaine à l’autre.",12,muted));}
  IEnumerable<string> Trial(){
  if(!custom.ContainsKey("BPExposure")||!custom.ContainsKey("BPSuccess"))yield break;
  foreach(string arm in new[]{"A","B"}){
@@ -120,8 +132,9 @@ public partial class Pulse {
  FrameworkElement Explore(){
  var v=V();Action<UIElement> add=e=>{v.Children.Add(e);v.Children.Add(Gap());};
  if(page==7){
- add(T("Carte des zones   /   7 jours UTC",21,white,true));add(T("Grille X/Z de 8 × 8 cases centrée sur l’origine, 64 studs par case. Un relevé par minute. Les départs utilisent la dernière position connue. Les cases sombres sont sans mesure.",13,muted));
+ add(T("Carte des zones   /   7 jours UTC",21,white,true));add(T("Grille X/Z de 8 × 8 cases. Taille et centre réglés dans le plugin (64 studs par case et origine par défaut). Survole une case pour son détail. Un relevé par minute. Les départs utilisent la dernière position connue. Les cases sombres sont sans mesure.",13,muted));
  add(Tiles(Compact()?1:2,Map("BPZone","Fréquentation"),Map("BPExit","Départs")));
+ add(Listing("Zones où les joueurs quittent le plus le jeu",ZoneRisks(),"Il faut des relevés de présence et de départ."));
  add(Listing("Événements personnalisés",Lines("BPEvent")));}
  if(page==8){
  var picker=new DatePicker{SelectedDate=change,DisplayDateEnd=DateTime.UtcNow.Date.AddDays(-1),Width=160,Padding=new Thickness(5)};
@@ -142,11 +155,13 @@ public partial class Pulse {
  if(page==9){
  add(T("Expérience A/B   /   7 jours UTC",21,white,true));
  add(Listing("Objectif atteint / joueurs exposés",Trial(),"Aucune variante mesurée. Configure PulseVariant et les points d’exposition et de réussite du plugin."));
+ var verdict=TrialVerdict();if(verdict!=null)add(Box(V(T("Conclusion",16,white,true),Gap(8),T(verdict,15,verdict.StartsWith("Écart")?green:orange,true))));
  add(T("Ces ratios descriptifs utilisent des joueurs uniques sur la période. Vérifie la répartition et la significativité dans Roblox avant de choisir une variante.",14,muted));
  add(Btn("Ouvrir le Creator Dashboard   ↗",()=>Link("https://create.roblox.com/dashboard/creations")));
  add(Listing("Références Roblox  ·  P50 médiane, P90 90e percentile",benchmarks));}
  if(page==10){
  add(AlertPanel());add(Tiles(Compact()?1:2,Listing("FPS par système",Breakdowns(devices)),Listing("Crashs par système",Breakdowns(crashes))));
+ add(Listing("Hausses brutales d’erreurs   ·   dernier jour publié",errorTrends,"Aucune hausse : chaque code reste sous le double de sa moyenne."));
  add(Listing("Erreurs signalées par le jeu   ·   7 jours",Lines("BPError"),"Aucun code d’erreur reçu via le plugin."));}
  return v;}
 

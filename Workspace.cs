@@ -24,7 +24,7 @@ public partial class Pulse {
  Layout Board{get{return desk.boards[desk.board];}}
  Layout DefaultBoard(){return new Layout{name="Vue principale",widgets=PrivateGame()?new List<int>{12,0,3,6,13,14,15}:new List<int>{12,13,14}};}
  bool editing;
- string[] accents={"#61AEFF","#65DAB5","#C8A3FF","#FFA96C"};
+ string[] accents={accent,blue,green,orange};
  string[] namesExtra={"Direct","Objectifs","Rapport local","Courbes comparées","Tunnels","Appareils","Carte des départs","Carte de fréquentation","Plateformes","Pays"};
  string WidgetName(int n){return n<12?metrics[n].label:namesExtra[n-12];}
  FrameworkElement Overlay(Layout layout){
@@ -62,7 +62,7 @@ public partial class Pulse {
  var title=Field(l.name);title.MaxLength=24;
  var rename=Btn("Renommer",()=>{if(title.Text.Trim()!=""){l.name=title.Text.Trim();SaveView();}});
  var cols=Choose(new[]{"1 colonne","2 colonnes","3 colonnes","4 colonnes"},l.columns-1,i=>{l.columns=i+1;SaveView();});
- var accent=Choose(new[]{"Bleu","Menthe","Lilas","Abricot"},l.accent,i=>{l.accent=i;SaveView();});
+ var accent=Choose(new[]{"Brique","Bleu","Vert","Ambre"},l.accent,i=>{l.accent=i;SaveView();});
  v.Children.Add(Tiles(2,Row(title,rename),Tiles(2,cols,accent)));v.Children.Add(Gap());
  var chips=new WrapPanel();
  foreach(int n in PrivateGame()?Enumerable.Range(0,22):new[]{12,13,14}){

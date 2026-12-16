@@ -205,6 +205,7 @@ public partial class Pulse {
    expect(win.firstSessions.Count==3,"nouveaux joueurs : tranches de première session");
    expect(win.StatLines().Count()==6,"résumé des statistiques : "+win.StatLines().Count());
    expect(win.robuxSources.Count==3&&win.robuxBalance.Count==2,"Robux : sources "+win.robuxSources.Count+", soldes "+win.robuxBalance.Count+" · "+win.robuxStatus);
+   expect(win.key!=""&&!win.Diagnostic().Contains(win.key)&&win.Diagnostic().Contains("statistiques privées"),"diagnostic sans clé");
    expect(win.robuxHourly.Count>=20&&win.robuxProducts.Count==2,"Robux temps réel : "+win.robuxHourly.Count+" heures · "+win.realtimeStatus);
    expect(win.SinceYesterday()!=null,"changements de la veille");
    expect(win.StartSteps().Count(s=>s.done)>=3,"démarrage : étapes cochées "+win.StartSteps().Count(s=>s.done));

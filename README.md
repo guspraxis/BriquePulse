@@ -1,4 +1,4 @@
-# Brique Pulse 3.1
+# Brique Pulse 3.2
 
 [Installateur Windows](https://github.com/guspraxis/BriquePulse/releases/latest/download/BriqueSetup.exe) · [Version portable](https://github.com/guspraxis/BriquePulse/releases/latest/download/BriquePulse.exe)
 

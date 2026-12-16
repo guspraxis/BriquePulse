@@ -47,6 +47,7 @@ public partial class Pulse {
  report.AppendLine(flags.Length==0?"Aucun écart majeur détecté sur les séries exploitables.":String.Join("\n",flags));
  foreach(var f in funnels.Take(4))report.AppendLine(f.name+" • "+f.Loss());
  foreach(var l in Compare(change).Take(4))report.AppendLine("Autour du "+DateKey(change)+" • "+l);}
+ if(PrivateGame())foreach(var line in RobuxLines())report.AppendLine(line);
  foreach(var goal in GoalLines())report.AppendLine(goal);
  return report.ToString().Trim();}
  async void RunDay(){

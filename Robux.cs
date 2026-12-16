@@ -62,20 +62,20 @@ public partial class Pulse {
 
  // « Temps réel » : Robux dépensés par les joueurs, par heure, sur les 24 dernières heures.
  async Task LoadRealtime(CancellationToken ct){
-  var now=DateTime.UtcNow;var end=now.Date.AddHours(now.Hour).AddMinutes(now.Minute);var start=now.Date.AddHours(now.Hour).AddHours(-24);
+  var now=DateTime.UtcNow;var end=now.Date.AddHours(now.Hour);var start=end.AddHours(-24);
   Func<string,string[],Dictionary<string,object>> ask=(granularity,breakdown)=>{
    var q=new Dictionary<string,object>{{"metric","ItemMonetizationRevenue"},{"granularity",granularity},{"startTime",Stamp(start)},{"endTime",Stamp(end)}};
    if(breakdown!=null)q["breakdown"]=breakdown;return q;};
   try{
    var hours=new Dictionary<DateTime,double>();
    foreach(var s in All(await FunnelCall<Op>("metrics",ask("OneHour",null),ct)))
-    foreach(var p in (s.dataPoints??new PointData[0]).Where(x=>x.value.HasValue)){var t=p.time.ToUniversalTime();double n;hours.TryGetValue(t,out n);hours[t]=n+p.value.Value;}
+    foreach(var p in (s.dataPoints??new PointData[0]).Where(x=>x.value.HasValue)){var t=p.time.ToUniversalTime();double n;hours.TryGetValue(t,out n);hours[t]=n+Math.Round(p.value.Value);}
    var products=new List<Tuple<string,double>>();
    foreach(var s in All(await FunnelCall<Op>("metrics",ask("None",new[]{"ProductType"}),ct))){
     double n=Total(s);if(n>0&&s.breakdowns!=null&&s.breakdowns.Length>0)products.Add(Tuple.Create(DimValue(s,"ProductType",0),n));}
    ct.ThrowIfCancellationRequested();
    robuxHourly=hours.OrderBy(x=>x.Key).Select(x=>new PointData{time=x.Key,value=x.Value}).ToList();robuxProducts=products;
-   realtimeAt=DateTime.UtcNow;realtimeStatus="Mis à jour à "+realtimeAt.ToLocalTime().ToString("HH:mm")+"   ·   toutes les 5 minutes quand l’appli est ouverte";
+   realtimeAt=DateTime.UtcNow;realtimeStatus="24 dernières heures complètes   ·   vérifié à "+realtimeAt.ToLocalTime().ToString("HH:mm")+", puis toutes les 5 minutes";
   }catch(Exception e){if(ct.IsCancellationRequested)return;realtimeAt=DateTime.UtcNow;realtimeStatus=Explain(e);}}
 
  // Cours de référence de la Banque centrale européenne, une fois par jour, pour afficher l’équivalent en euros.
@@ -91,7 +91,7 @@ public partial class Pulse {
    if(m.Success&&Double.TryParse(m.Groups[1].Value,NumberStyles.Float,CultureInfo.InvariantCulture,out usd)&&usd>0){eurPerUsd=1/usd;eurDay=DateTime.UtcNow.Date;}
   }catch{}}
 
- double RobuxWeek(){return Sum(metrics[6].points,7,0);}
+ double RobuxWeek(){return Math.Round(Sum(metrics[6].points,7,0));}
 
  IEnumerable<string> RobuxLines(){
   var rev=metrics[6].points;if(rev.Count==0)yield break;
@@ -105,7 +105,7 @@ public partial class Pulse {
   if(rev.Count==0&&robuxHourly.Count==0&&robuxSources.Count==0){
    v.Children.Add(Empty("Aucun revenu pour l’instant","Les Robux apparaissent ici dès qu’un joueur achète un passe, un produit développeur ou un abonnement dans ton jeu. Aucun code à ajouter."));
    return v;}
-  double week=Sum(rev,7,0),before=Sum(rev,14,7),dau=Sum(Dau.points,7,0),day=robuxHourly.Sum(p=>p.value.Value);
+  double week=Math.Round(Sum(rev,7,0)),before=Math.Round(Sum(rev,14,7)),dau=Sum(Dau.points,7,0),day=robuxHourly.Sum(p=>p.value.Value);
   var live=Pill("temps réel",green);live.ToolTip="Robux dépensés par les joueurs sur les 24 dernières heures, heure par heure.";
   var dollars=Box(V(Caption("Valeur DevEx · 7 j"),Gap(8),Big(Dollars(week*DevExRate),24),Gap(3),T(eurPerUsd>0?"≈ "+Euros(week*DevExRate*eurPerUsd)+"   ·   taux 0,0038 $":"au taux standard de 0,0038 $",12,muted)));
   dollars.ToolTip="Estimation si ces Robux étaient échangés via DevEx au taux standard. Ce n’est pas un montant garanti : conditions, délais et impôts s’appliquent.";

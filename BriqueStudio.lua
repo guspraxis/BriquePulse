@@ -73,7 +73,11 @@ row("TextLabel","Carte du jeu : taille d’une case en studs, puis centre X et Z
 local area = row("TextBox","64, 0, 0",34)
 row("TextLabel","Le module mesure les zones, les départs et la version. Les autres événements nécessitent des appels depuis tes scripts serveur.",70)
 local install = row("TextButton","Ajouter les scripts serveur",42)
+local verify = row("TextButton","Vérifier l’installation",34)
+verify.BackgroundColor3 = Color3.fromRGB(43,41,38)
+verify.TextColor3 = Color3.fromRGB(236,232,225)
 local status = row("TextLabel","Aucun changement avant validation. Publication manuelle uniquement.",65)
+status.AutomaticSize = Enum.AutomaticSize.Y
 local example = row("TextBox","Exemples d’appels disponibles après validation",120)
 example.MultiLine = true
 example.TextEditable = false
@@ -83,6 +87,10 @@ local Analytics = game:GetService("AnalyticsService")
 local Http = game:GetService("HttpService")
 local Config = game:GetService("ConfigService")
 local Market = game:GetService("MarketplaceService")
+-- Dans Studio, chaque envoi est aussi écrit dans la sortie : tu vérifies tes appels sans publier.
+local studio = false
+pcall(function() studio = game:GetService("RunService"):IsStudio() end)
+local function trace(...) if studio then print("Brique Pulse ·",...) end end
 local field = Enum.AnalyticsCustomFieldKeys.CustomField01.Name
 local sessions, zones, arms, done, offers, levels = {}, {}, {}, {}, {}, {}
 local Pulse = {}
@@ -92,7 +100,7 @@ local function log(player,name,label,value)
     local ok = pcall(function()
         Analytics:LogCustomEvent(player,name,value,{[field]=label})
     end)
-    if not ok then warn("Brique Pulse: événement indisponible",name) end
+    if ok then trace(name,label,value) else warn("Brique Pulse: événement indisponible",name) end
 end
 local function zone(player)
     local char = player.Character
@@ -110,7 +118,7 @@ function Pulse.Step(player,n)
     local s = sessions[player]
     if not s or n ~= s.last+1 then return false end
     local ok = pcall(function() Analytics:LogFunnelStepEvent(player,tunnel,s.id,n,steps[n]) end)
-    if ok then s.last = n end
+    if ok then s.last = n; trace("étape",n,steps[n]) end
     return ok
 end
 -- Un code absent de la liste du plugin est ignoré : un avertissement unique le signale dans la sortie.
@@ -151,7 +159,8 @@ local function economy(player,flow,currency,amount,balance,kind,item)
             Analytics:LogEconomyEvent(player,flow,currency,amount,balance,kind)
         end
     end)
-    if not ok then warn("Brique Pulse: événement d’économie indisponible",currency) end
+    if ok then trace(flow == Enum.AnalyticsEconomyFlowType.Source and "gain" or "dépense",currency,amount,"solde",balance)
+    else warn("Brique Pulse: événement d’économie indisponible",currency) end
 end
 function Pulse.Earn(player,currency,amount,balance,kind,item)
     economy(player,Enum.AnalyticsEconomyFlowType.Source,currency,amount,balance,kind,item)
@@ -280,6 +289,27 @@ do
 end
 -- Cherche dans les scripts du jeu les codes passés à Pulse.Event, Error, Offer et Purchase,
 -- puis les ajoute à la liste sans retirer ceux déjà saisis.
+-- Codes passés à Pulse.Event, Error, Offer et Purchase dans un script.
+local methods = {"Event","Error","Offer","Purchase"}
+local function codesIn(src)
+    local list = {}
+    for _,method in ipairs(methods) do
+        for code in src:gmatch("[%w_]+%."..method.."%s*%(%s*[^,%)]-,%s*[\"']([^\"']+)[\"']") do
+            table.insert(list,code)
+        end
+    end
+    return list
+end
+local function sources()
+    local list = {}
+    for _,item in ipairs(game:GetDescendants()) do
+        if item:IsA("LuaSourceContainer") and item.Name ~= "BriquePulse" then
+            local ok, src = pcall(function() return item.Source end)
+            if ok and type(src) == "string" and src:find("Pulse",1,true) then table.insert(list,{item=item,src=src}) end
+        end
+    end
+    return list
+end
 local function scan()
     local found, seen, order, scripts = 0, {}, {}, 0
     for v in events.Text:gmatch("[^,]+") do
@@ -287,22 +317,14 @@ local function scan()
         if name ~= "" and not seen[name] then seen[name] = true; table.insert(order,name) end
     end
     local before = #order
-    for _,item in ipairs(game:GetDescendants()) do
-        if item:IsA("LuaSourceContainer") and item.Name ~= "BriquePulse" then
-            local ok, src = pcall(function() return item.Source end)
-            if ok and type(src) == "string" and src:find("Pulse",1,true) then
-                local hit = false
-                for _,method in ipairs({"Event","Error","Offer","Purchase"}) do
-                    for code in src:gmatch("[%w_]+%."..method.."%s*%(%s*[^,%)]-,%s*[\"']([^\"']+)[\"']") do
-                        hit = true
-                        if code:match("^[%a][%w_ ]*$") and #code <= 32 and not seen[code] then
-                            seen[code] = true; table.insert(order,code)
-                        end
-                    end
-                end
-                if hit then scripts = scripts + 1 end
+    for _,entry in ipairs(sources()) do
+        local codes = codesIn(entry.src)
+        for _,code in ipairs(codes) do
+            if code:match("^[%a][%w_ ]*$") and #code <= 32 and not seen[code] then
+                seen[code] = true; table.insert(order,code)
             end
         end
+        if #codes > 0 then scripts = scripts + 1 end
     end
     found = #order - before
     events.Text = table.concat(order,",")
@@ -313,6 +335,41 @@ local function scan()
         status.Text = found.." code(s) ajouté(s) depuis "..scripts.." script(s). Vérifie la liste puis valide l’installation."
     end
 end
+-- Bilan de l’installation : module, script de démarrage, appels et codes oubliés.
+local function check()
+    local lines, problems = {}, 0
+    local function say(ok,text) table.insert(lines,(ok and "✓ " or "✗ ")..text); if not ok then problems = problems + 1 end end
+    local module, cfg = existing()
+    say(cfg ~= nil, module and (cfg and "Module BriquePulse présent dans ServerScriptService" or "Module BriquePulse non reconnu") or "Module BriquePulse absent : clique sur Ajouter les scripts serveur")
+    local boot = server:FindFirstChild("BriqueStart")
+    local bootOk = boot and boot:IsA("Script") and not boot.Disabled and boot.Source:find("BriquePulse",1,true) ~= nil
+    say(bootOk == true, bootOk and "Script BriqueStart actif" or "Script BriqueStart absent ou désactivé : les zones et départs ne seront pas mesurés")
+    if not cfg then status.Text = table.concat(lines,"\n"); return end
+    local allowed, used, unknown, calls, scripts, stepCalls = {}, {}, {}, 0, 0, 0
+    for _,code in ipairs(cfg.codes) do allowed[code] = true end
+    for _,entry in ipairs(sources()) do
+        local codes = codesIn(entry.src)
+        local _, steps = entry.src:gsub("[%w_]+%.Step%s*%(","")
+        stepCalls = stepCalls + steps
+        if #codes > 0 or steps > 0 then scripts = scripts + 1 end
+        for _,code in ipairs(codes) do
+            calls = calls + 1; used[code] = true
+            if not allowed[code] and not unknown[code] then unknown[code] = true; table.insert(unknown,code) end
+        end
+    end
+    say(calls + stepCalls > 0, calls + stepCalls > 0 and (calls + stepCalls).." appel(s) Pulse dans "..scripts.." script(s)" or "Aucun appel Pulse dans tes scripts : seules les zones, départs, versions et achats sont mesurés")
+    say(#unknown == 0, #unknown == 0 and "Tous les codes utilisés sont déclarés" or "Codes utilisés mais non déclarés (ignorés en jeu) : "..table.concat(unknown,", ").." → Détecter dans mes scripts, puis mettre à jour")
+    if stepCalls == 0 then table.insert(lines,"• Tunnel "..cfg.tunnel.." : aucun Pulse.Step trouvé, il restera vide") end
+    local idle = {}
+    for _,code in ipairs(cfg.codes) do if not used[code] then table.insert(idle,code) end end
+    if #idle > 0 then table.insert(lines,"• Déclarés mais jamais appelés : "..table.concat(idle,", ")) end
+    table.insert(lines,problems == 0 and "Tout est prêt. Lance un test (F5) : chaque envoi s’affiche dans la sortie. Les chiffres arrivent dans Brique Pulse après publication." or problems.." point(s) à corriger.")
+    status.Text = table.concat(lines,"\n")
+end
+verify.Activated:Connect(function()
+    local ok,err = pcall(check)
+    if not ok then status.Text = "Vérification impossible : "..tostring(err) end
+end)
 detect.Activated:Connect(function()
     local ok,err = pcall(scan)
     if not ok then status.Text = "Analyse impossible : "..tostring(err) end

@@ -152,7 +152,7 @@ public partial class Pulse : Window {
  if(ct.IsCancellationRequested)return;}
  await LoadFunnels(ct);if(ct.IsCancellationRequested)return;
  notice="Analyse des parcours…";await Details(ct);if(ct.IsCancellationRequested)return;
- await RecentSignals(ct);if(ct.IsCancellationRequested)return;await LoadErrorTrends(ct);if(ct.IsCancellationRequested)return;notice="Analyse des événements…";await LoadEvents(ct);if(ct.IsCancellationRequested)return;notice="Économie et progression…";await LoadStats(ct);if(ct.IsCancellationRequested)return;updating=false;notice="";Archive();ShareIfActive();RefreshScreen();}}
+ await RecentSignals(ct);if(ct.IsCancellationRequested)return;await LoadErrorTrends(ct);if(ct.IsCancellationRequested)return;notice="Analyse des événements…";await LoadEvents(ct);if(ct.IsCancellationRequested)return;notice="Économie et progression…";await LoadStats(ct);if(ct.IsCancellationRequested)return;CheckStats();updating=false;notice="";Archive();ShareIfActive();RefreshScreen();}}
 
  void Sample(){
  game=new Game{name="Sky Island Brawl",playing=347,visits=1248932,favoritedCount=48032};last=DateTime.UtcNow;
@@ -548,6 +548,16 @@ public partial class Pulse : Window {
  if(NewUser("true")!=true||NewUser("Returning")!=false||NewUser("?")!=null||win.newDaily.Count<20||!win.NewcomerAdvice().Any()||win.StatLines().Count()!=6)throw new Exception("newcomers");
  if(win.StartSteps().Count!=5||win.Checklist()!=null||!win.SinceYesterday().Any()||!win.Meaning(win.metrics[3]).Contains("lendemain")||win.Meaning(win.live)!=null)throw new Exception("ease");
  if(RobuxLabel("GamePass")!="Passes"||RobuxLabel("DeveloperProduct")!="Produits développeur"||RobuxLabel("Premium_Payouts")!="Paiements Premium"||RobuxLabel("CreatorRewards")!="Creator Rewards"||RobuxLabel("Pending")!="En attente"||RobuxLabel("Mystery")!="Mystery"||Dollars(1000*DevExRate)!="3,80 $"||Dollars(30000*DevExRate)!="114 $")throw new Exception("robux labels "+Dollars(1000*DevExRate));
+ {Func<double,int,List<PointData>> qDays=(v,n)=>Enumerable.Range(1,n).Select(d=>new PointData{time=DateTime.UtcNow.Date.AddDays(-d),value=v}).ToList();
+ var qHoard=new Economy{currency="Gems",earned=qDays(1000,7),spent=qDays(100,7)};var qFair=new Economy{currency="Gems",earned=qDays(1000,7),spent=qDays(800,7)};
+ var qFall=qDays(100,8);qFall[0].value=50;var qSteady=qDays(100,8);qSteady[0].value=90;
+ var qRising=Enumerable.Range(0,14).Select(d=>new PointData{time=DateTime.UtcNow.Date.AddDays(d-14),value=100+10*d}).ToList();
+ var qF1=Forecast(qRising,300,false,1);var qF2=Forecast(qRising,50,true,1);
+ if(EconomyAlert(qHoard)==null||EconomyAlert(qFair)!=null||NewcomerDrop(qFall)==null||NewcomerDrop(qSteady)!=null||qF1==null||!qF1.Contains("≈ 7 j")||qF2==null||!qF2.Contains("éloignes")||Forecast(qRising,200,false,1)!=null)throw new Exception("alertes stats "+qF1+" / "+qF2);
+ WriteAutostart(true);if(ReadAutostart()==null||!ReadAutostart().EndsWith("--tray"))throw new Exception("autostart");
+ fakeAutostart="\"C:\\old\\BriquePulse.exe\" --tray";SyncAutostart();if(ReadAutostart()!=AutostartCommand())throw new Exception("autostart sync");
+ WriteAutostart(false);SyncAutostart();if(ReadAutostart()!=null)throw new Exception("autostart off");
+ if(!win.Diagnostic().Contains("Diagnostic Brique Pulse 3.2.0")||!win.Diagnostic().Contains("démonstration"))throw new Exception("diagnostic");}
  if(win.robuxSources.Count!=5||win.robuxHourly.Count!=24||win.robuxBalance.Count!=2||win.RobuxLines().Count()!=2)throw new Exception("robux");
  if(win.Offers().Count()!=3||!win.Offers().First().Contains("StarterPack"))throw new Exception("offers");
  if(win.Trial().Count()!=2||!win.BeforeAfter().Any()||!win.Alerts().Any()||typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua")==null)throw new Exception("analysis");
@@ -627,6 +637,8 @@ public partial class Pulse : Window {
  if(args.Length>0){var g=Task.Run(()=>Public("994732206",CancellationToken.None)).GetAwaiter().GetResult();Console.WriteLine(g.name+" "+g.playing+" "+g.favoritedCount);}
  }catch(Exception e){Console.WriteLine(e);return 1;}
  #else
+ SyncAutostart();
+ if(args.Length==1&&args[0]=="--tray")win.Loaded+=delegate{win.HideTray();};
  app.Run(win);
  #endif
  return 0;}

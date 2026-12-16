@@ -110,7 +110,9 @@ public partial class Pulse {
  var g=goal;var x=GoalValue(g.metric);
  var ratio=x==null?0:g.lower?(x.Value<=g.target?1:g.target/x.Value):g.target==0?1:x.Value/g.target;
  var line=Row(T(GoalText(g),15,white,true),Btn("Retirer",()=>{desk.goals.Remove(g);SaveView();}));
- v.Children.Add(Box(V(line,Gap(),new ProgressBar{Maximum=1,Value=Math.Min(1,ratio),Background=B(bg),Foreground=B(ratio>=1?green:blue),Height=8,BorderThickness=new Thickness(0)})));
+ var card=V(line,Gap(),new ProgressBar{Maximum=1,Value=Math.Min(1,ratio),Background=B(bg),Foreground=B(ratio>=1?green:blue),Height=8,BorderThickness=new Thickness(0)});
+ var forecast=GoalForecast(g);if(forecast!=null){card.Children.Add(Gap(6));card.Children.Add(T(forecast,13,muted));}
+ v.Children.Add(Box(card));
  v.Children.Add(Gap());}
  v.Children.Add(Gap());v.Children.Add(AlertSettings());
  return v;}

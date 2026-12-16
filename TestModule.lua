@@ -15,17 +15,21 @@ local config = {variant="B"}
 function config:GetConfigForPlayerAsync(p) local v=self.variant return {GetValue=function(_,k) return v end} end
 local guid=0
 local http = {GenerateGUID=function() guid=guid+1 return "g"..guid end}
-local services = {Players=players, AnalyticsService=analytics, HttpService=http, ConfigService=config, MarketplaceService=market}
+local run = {IsStudio=function() return true end}
+local services = {Players=players, AnalyticsService=analytics, HttpService=http, ConfigService=config, MarketplaceService=market, RunService=run}
 game = {PlaceId=111, PlaceVersion=42, GetService=function(_,n) return assert(services[n],"service "..n) end}
 Enum = {AnalyticsCustomFieldKeys={CustomField01={Name="CustomField01"}}, AnalyticsEconomyFlowType={Source="Source",Sink="Sink"}}
 task = {spawn=function() end, wait=function() return false end}
 warn = function(...) table.insert(warnings,table.concat({...}," ")) end
+-- La sortie Studio du module est capturée ; le reste s’affiche normalement.
+local traces, show = {}, print
+print = function(first,...) if first == "Brique Pulse ·" then local t={} for i,v in ipairs({...}) do t[i]=tostring(v) end table.insert(traces,table.concat(t," ")) else show(first,...) end end
 local function player(name,id,x,z)
   local p={Name=name,UserId=id,Parent=players}
   p.Character={FindFirstChild=function(_,n) return {Position={X=x or 0,Z=z or 0}} end}
   return p
 end
-local H = {calls=calls,warnings=warnings,players=players,market=market,config=config,player=player}
+local H = {traces=traces,calls=calls,warnings=warnings,players=players,market=market,config=config,player=player}
 local prefix = 'local tunnel = "Tutorial"\nlocal steps = {"Start","FirstTask","Complete",}\nlocal allowed = {["FirstMission"]=true,["SyncFailed"]=true,["StarterPack"]=true,["CoinsCollected"]=true,}\nlocal cellSize, cx, cz = 64, 0, 0\n'
 -- Le module est extrait tel quel du plugin : c’est le code réellement installé dans les jeux.
 local plugin = assert(io.open(arg[1] or "BriqueStudio.lua")):read("a")
@@ -42,6 +46,7 @@ check("BPBuild à l’arrivée", last()[3]=="BPBuild" and last()[2]=="Alex")
 -- Événements
 local c=count(); Pulse.Event(p,"FirstMission"); check("Event déclaré", count()==c+1 and last()[3]=="BPEvent" and last()[5]=="FirstMission" and last()[4]==1)
 Pulse.Event(p,"CoinsCollected",25); check("Event avec valeur", last()[4]==25)
+check("Journal Studio de l’événement", H.traces[#H.traces]=="BPEvent CoinsCollected 25")
 Pulse.Event(p,"CoinsCollected",0/0); check("Valeur NaN remplacée par 1", last()[4]==1)
 Pulse.Event(p,"CoinsCollected","abc"); check("Valeur texte remplacée par 1", last()[4]==1)
 c=count(); Pulse.Event(p,"Inconnu"); Pulse.Event(p,"Inconnu"); check("Code non déclaré ignoré", count()==c)

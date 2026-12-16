@@ -84,6 +84,9 @@ public partial class Pulse {
      case "BPBuild":return new[]{"456/42"};
      default:return new[]{"X"};}
    case "Platform":return new[]{"Computer","Phone","Tablet"};
+   case "RevenueSource":return new[]{"DeveloperProduct","GamePass","CreatorRewards"};
+   case "BalanceType":return new[]{"Available","Pending"};
+   case "ProductType":return new[]{"DeveloperProduct","GamePass"};
    case "FlowType":return new[]{"Source","Sink"};
    case "TransactionType":return new[]{"Gameplay","Shop","IAP"};
    case "ItemSku":return new[]{"EpeeFeu","OeufDragon",""};
@@ -200,7 +203,9 @@ public partial class Pulse {
    expect(win.newDaily.Count>20&&win.returningDaily.Count>20,"nouveaux joueurs : séries absentes");
    expect(Math.Abs(win.newSession-5)<.5&&Math.Abs(win.oldSession-15)<1,"nouveaux joueurs : durées de session "+win.newSession+"/"+win.oldSession);
    expect(win.firstSessions.Count==3,"nouveaux joueurs : tranches de première session");
-   expect(win.StatLines().Count()==4,"résumé des statistiques");
+   expect(win.StatLines().Count()==6,"résumé des statistiques : "+win.StatLines().Count());
+   expect(win.robuxSources.Count==3&&win.robuxBalance.Count==2,"Robux : sources "+win.robuxSources.Count+", soldes "+win.robuxBalance.Count+" · "+win.robuxStatus);
+   expect(win.robuxHourly.Count>=20&&win.robuxProducts.Count==2,"Robux temps réel : "+win.robuxHourly.Count+" heures · "+win.realtimeStatus);
    expect(win.SinceYesterday()!=null,"changements de la veille");
    expect(win.StartSteps().Count(s=>s.done)>=3,"démarrage : étapes cochées "+win.StartSteps().Count(s=>s.done));
    expect(fakeLog.Any(x=>x.StartsWith("GET  https://apis.roblox.com/analytics-query-api/v1/universes/123/operations/metrics/")),"opération longue non suivie");
@@ -247,7 +252,7 @@ public partial class Pulse {
   for(int p=0;p<PageNames.Length;p++){
    win.page=p;win.selected=p==5?9:Math.Max(0,(p-1)*3);
    problems.AddRange(Draw(win,label));
-   if(label=="vrai"&&(p==0||p==17||p==18||p==19||p==20))Shot(win.scroll,1080,810,"work/sim-"+p+".png");}
+   if(label=="vrai"&&(p==0||p>=17))Shot(win.scroll,1080,810,"work/sim-"+p+".png");}
   return problems;}
 
  // ---------- Clic sur tous les boutons ----------

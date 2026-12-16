@@ -58,6 +58,7 @@ public partial class Pulse {
    case "Onboarding":return "Démarrage";case "ContextualPurchase":return "Achats en situation";default:return raw==""?"Autre":raw;}}
 
  async Task LoadStats(CancellationToken ct){
+  await LoadRobux(ct);if(ct.IsCancellationRequested)return;
   await LoadEconomy(ct);if(ct.IsCancellationRequested)return;
   await LoadProgress(ct);if(ct.IsCancellationRequested)return;
   await LoadNewcomers(ct);}
@@ -174,6 +175,7 @@ public partial class Pulse {
    yield return "Économie "+e.currency+" · 7 jours   ·   gagné "+Num(Math.Round(earned))+", dépensé "+Num(Math.Round(spent))+(earned>0?" ("+Num(spent/earned," %")+")":"");}
   var levels=levelsNew.Count>0?levelsNew:levelsAll;int wall=Wall(levels);
   if(levels.Count>0)yield return "Progression · 7 jours   ·   "+levels.Count+" niveaux mesurés"+(wall<0?", pas de mur net":", plus forte perte au passage niveau "+levels[wall-1].Item1+" → "+levels[wall].Item1+" ("+Num(levels[wall].Item2/levels[wall-1].Item2," %")+" passent)");
+  foreach(var line in RobuxLines())yield return line;
   if(newDaily.Count>0)yield return "Nouveaux joueurs · 7 jours   ·   "+Num(Sum(newDaily,7,0))+(newSession>0?", session moyenne "+Num(Math.Round(newSession,1))+" min":"");}
 
  // ---------- Composants ----------

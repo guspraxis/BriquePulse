@@ -27,6 +27,7 @@ public class Game {public Pulse.GameOwner creator{get;set;} public long id,rootP
 public class Games {public Game[] data;}
 public class Metric {
  public string code,label,unit,dim,err;
+ public bool hourly;
  public List<PointData> points=new List<PointData>();
  public List<Series> groups=new List<Series>();
  public Metric(string c,string l,string u="",string d=null){code=c;label=l;unit=u;dim=d;}
@@ -139,7 +140,9 @@ public partial class Pulse : Window {
  last=DateTime.UtcNow;warning="";
  }catch(Exception e){if(ct.IsCancellationRequested)return;warning=Explain(e);}
  if(ct.IsCancellationRequested)return;
- await Observe(ct);if(ct.IsCancellationRequested)return;busy=false;RefreshScreen();
+ await Observe(ct);if(ct.IsCancellationRequested)return;
+ if(key!=""&&DateTime.UtcNow-realtimeAt>TimeSpan.FromMinutes(5)){await LoadRealtime(ct);if(ct.IsCancellationRequested)return;}
+ busy=false;RefreshScreen();
  if(key!=""&&!updating&&DateTime.UtcNow-cloud>TimeSpan.FromMinutes(15)){
  updating=true;cloud=DateTime.UtcNow;
  if(ct.IsCancellationRequested)return;
@@ -174,7 +177,7 @@ public partial class Pulse : Window {
  static int Lag(Metric m){return m.code=="ForwardD30Retention"?30:m.code=="ForwardD7Retention"?7:m.code=="ForwardD1Retention"?1:0;}
  // span : nombre de jours affichés (0 = période choisie avec les boutons 7 j / 30 j).
  List<PointData> Range(Metric m,int span=0){
- if(m==live)return m.points;
+ if(m==live||m.hourly)return m.points;
  var until=DateTime.UtcNow.Date.AddDays(-Lag(m));
  return m.points.Where(p=>p.time>=until.AddDays(-(span>0?span:days))&&p.time<until).ToList();}
  FrameworkElement Plot(Metric m,bool small=false,int shown=0){
@@ -201,7 +204,7 @@ public partial class Pulse : Window {
  if(i==pts.Count-1){var dot=new Ellipse{Width=r*2,Height=r*2,Fill=B(panel),Stroke=B(blue),StrokeThickness=2};Canvas.SetLeft(dot,x-r);Canvas.SetTop(dot,y-r);canvas.Children.Add(dot);}
  if(!small){
  var hit=new Border{Width=Math.Max(7,dx/pts.Count),Height=h-22,Background=Brushes.Transparent,ToolTip=p.time.ToString("dd/MM HH:mm")+" UTC  ·  "+Format(p,m)};Canvas.SetLeft(hit,x-hit.Width/2);ToolTipService.SetInitialShowDelay(hit,0);canvas.Children.Add(hit);
- if(i%Math.Max(1,(int)Math.Ceiling(pts.Count/7.0))==0){var t=T(p.time.ToString(m==live?"HH:mm":"dd/MM"),11,muted);Canvas.SetLeft(t,x-15);Canvas.SetTop(t,h-18);canvas.Children.Add(t);}}}}
+ if(i%Math.Max(1,(int)Math.Ceiling(pts.Count/7.0))==0){var t=T(p.time.ToString(m==live||m.hourly?"HH:mm":"dd/MM"),11,muted);Canvas.SetLeft(t,x-15);Canvas.SetTop(t,h-18);canvas.Children.Add(t);}}}}
  fill.Points.Add(new Point(line.Points.Last().X,y0+dy));};
  return canvas;}
  Border Card(Metric m,int idx){
@@ -214,7 +217,7 @@ public partial class Pulse : Window {
  FrameworkElement Chart(Metric m,int span=0){
  var p=Range(m,span).LastOrDefault();
  var head=T(m.label,16,white,true);var meaning=Meaning(m);if(meaning!=null){head.ToolTip=meaning;head.Cursor=System.Windows.Input.Cursors.Help;}
- return Box(V(Row(head,p==null?(UIElement)Gap(1):H(Big(Format(p,m),20),T("    "+p.time.ToString(m==live?"HH:mm:ss":"dd MMM")+" UTC",12,muted))),Gap(16),Plot(m,false,span),Gap(9),T(m==live?(key==""?"Relevés de cette session  ·  60 dernières minutes":"Open Cloud  ·  maximum par minute sur la dernière heure"):Lag(m)>0?"Date de première visite  ·  cohortes ayant atteint J"+Lag(m)+" en UTC":"Derniers jours UTC terminés  ·  survole la courbe pour lire les valeurs",12,muted)),21);}
+ return Box(V(Row(head,p==null?(UIElement)Gap(1):H(Big(Format(p,m),20),T("    "+p.time.ToString(m==live?"HH:mm:ss":m.hourly?"HH:mm":"dd MMM")+" UTC",12,muted))),Gap(16),Plot(m,false,span),Gap(9),T(m.hourly?"Heures UTC   ·   survole la courbe pour lire les valeurs":m==live?(key==""?"Relevés de cette session  ·  60 dernières minutes":"Open Cloud  ·  maximum par minute sur la dernière heure"):Lag(m)>0?"Date de première visite  ·  cohortes ayant atteint J"+Lag(m)+" en UTC":"Derniers jours UTC terminés  ·  survole la courbe pour lire les valeurs",12,muted)),21);}
  static string Label(Series s){var d=s.breakdowns.FirstOrDefault();return d==null?"":d.displayValue??d.value;}
  FrameworkElement Ranking(Metric m){
  var rows=m.groups.SelectMany(s=>s.dataPoints.Select(p=>new{p,s})).Where(x=>x.p.time>=DateTime.UtcNow.Date.AddDays(-days)).ToList();
@@ -274,6 +277,7 @@ public partial class Pulse : Window {
  else if(page==18)main.Children.Add(EconomyView());
  else if(page==19)main.Children.Add(ProgressView());
  else if(page==20)main.Children.Add(NewcomersView());
+ else if(page==21)main.Children.Add(RobuxView());
  else if(page==8)main.Children.Add(HistoryView());
  else if(page>=7)main.Children.Add(Explore());else if(page==6)main.Children.Add(FunnelView());else if(page==4)main.Children.Add(Tiles(2,metrics.Skip(12).Take(4).Select(Ranking).ToArray()));
  else{
@@ -511,7 +515,7 @@ public partial class Pulse : Window {
  if(discovery.response.values[0].values[0].value!="Intro")throw new Exception("Funnel discovery");
  var op=new JavaScriptSerializer().Deserialize<Op>("{\"done\":true,\"response\":{\"values\":[{\"breakdowns\":[],\"dataPoints\":[{\"time\":\"2026-01-01T00:00:00Z\",\"value\":10000}]}]}}");
  if(op.response.values[0].dataPoints[0].time.ToUniversalTime().Day!=1)throw new Exception("date");
- for(int i=-1;i<21;i++){
+ for(int i=-1;i<22;i++){
  if(i==0){win.demo=true;win.Sample();win.DemoFunnels();}
  if(i>=0){win.page=i;win.selected=i==5?9:Math.Max(0,(i-1)*3);win.Draw();}
  var root=win.scroll;Lay(root,1080,810);
@@ -541,8 +545,10 @@ public partial class Pulse : Window {
  if(win.economies.Count!=2||!EconomyAdvice(coinsEco).Any(t=>t.Contains("s’accumule"))||!EconomyAdvice(win.economies[1]).Any(t=>t.Contains("Robux")))throw new Exception("economy");
  int wallAt=Wall(win.levelsNew);
  if(wallAt<0||win.levelsNew[wallAt-1].Item1!=8||ReachLevel(win.levelsNew,5)<=0||ReachLevel(win.levelsNew,5)>=1||Wall(new List<Tuple<int,double>>{Tuple.Create(1,100.0),Tuple.Create(2,95.0)})!=-1)throw new Exception("progression");
- if(NewUser("true")!=true||NewUser("Returning")!=false||NewUser("?")!=null||win.newDaily.Count<20||!win.NewcomerAdvice().Any()||win.StatLines().Count()!=4)throw new Exception("newcomers");
+ if(NewUser("true")!=true||NewUser("Returning")!=false||NewUser("?")!=null||win.newDaily.Count<20||!win.NewcomerAdvice().Any()||win.StatLines().Count()!=6)throw new Exception("newcomers");
  if(win.StartSteps().Count!=5||win.Checklist()!=null||!win.SinceYesterday().Any()||!win.Meaning(win.metrics[3]).Contains("lendemain")||win.Meaning(win.live)!=null)throw new Exception("ease");
+ if(RobuxLabel("GamePass")!="Passes"||RobuxLabel("DeveloperProduct")!="Produits développeur"||RobuxLabel("Premium_Payouts")!="Paiements Premium"||RobuxLabel("CreatorRewards")!="Creator Rewards"||RobuxLabel("Pending")!="En attente"||RobuxLabel("Mystery")!="Mystery"||Dollars(1000*DevExRate)!="3,80 $"||Dollars(30000*DevExRate)!="114 $")throw new Exception("robux labels "+Dollars(1000*DevExRate));
+ if(win.robuxSources.Count!=5||win.robuxHourly.Count!=24||win.robuxBalance.Count!=2||win.RobuxLines().Count()!=2)throw new Exception("robux");
  if(win.Offers().Count()!=3||!win.Offers().First().Contains("StarterPack"))throw new Exception("offers");
  if(win.Trial().Count()!=2||!win.BeforeAfter().Any()||!win.Alerts().Any()||typeof(Pulse).Assembly.GetManifestResourceStream("BriqueStudio.lua")==null)throw new Exception("analysis");
  win.key="test-private-sentinel";
@@ -555,7 +561,7 @@ public partial class Pulse : Window {
  win.StopSharing();
  var persisted=Vault.Get<Desk>(win.space);
  if(persisted==null||persisted.history.Count!=win.desk.history.Count||persisted.boards.Count<1)throw new Exception("SQLite");
- foreach(int extra in new[]{18,19}){
+ foreach(int extra in new[]{18,19,21}){
  win.page=extra;win.Draw();var top=win.scroll;Lay(top,1080,810);
  win.shownPanel.ScrollToVerticalOffset(700);top.UpdateLayout();app.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
  Shot(top,1080,810,"work/page"+extra+"-1.png");}
@@ -586,7 +592,7 @@ public partial class Pulse : Window {
  if(!Elements(win.scroll).OfType<PasswordBox>().Any())throw new Exception("wizard");
  win.ClickLabel("Retour");win.ClickLabel("Explorer");
  if(LinkPart("https://www.roblox.com/fr/games/123456/title")!="123456"||LinkPart("https://other.invalid/games/123456")!="")throw new Exception("link");
- Console.WriteLine("21 views, history, agent, goals, MCP, wizard, snapshot and funnels OK");
+ Console.WriteLine("22 views, history, agent, goals, MCP, wizard, snapshot and funnels OK");
  SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
  int clicked,visited;
  var clickProblems=ClickEverything(win,app,out clicked,out visited);
